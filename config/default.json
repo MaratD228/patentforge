@@ -1,0 +1,12 @@
+{
+  "activity_scale": {
+    "unit": "nM",
+    "bins": [
+      {"label": "A", "low": 0, "high": 50},
+      {"label": "B", "low": 50, "high": 1000},
+      {"label": "C", "low": 1000, "high": 10000},
+      {"label": "D", "low": 10000, "high": null}
+    ]
+  },
+  "min_examples_for_class": 2
+}

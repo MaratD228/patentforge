@@ -1,0 +1,415 @@
+{
+  "входные_файлы": {
+    "структуры": [
+      "gcl_mols.sdf"
+    ],
+    "таблицы": [
+      "Characteristics_WO2023085367.xlsx"
+    ],
+    "синтез": [
+      "Synthesis note WO2023085367.docx"
+    ],
+    "биология": [
+      "Biology note WO2023085367.docx"
+    ],
+    "не_распознано": []
+  },
+  "журнал_сопоставления": [
+    "протоколы биологии: Biology note WO2023085367.docx",
+    "записки по синтезу: Synthesis note WO2023085367.docx",
+    "таблицы результатов: Characteristics_WO2023085367.xlsx",
+    "структуры (SDF): gcl_mols.sdf",
+    "gcl_mols.sdf: прочитано 22 структур, исходная нумерация есть у 22 из 22.",
+    "Biology note WO2023085367.docx: распознано протоколов испытаний — 1 (GCL).",
+    "Synthesis note WO2023085367.docx: методик синтеза — 22 (исходные номера 1, 1-1, 1-2, 1-3, 1-4, 1-5, 1-6, 2, 3, 3-1, 3-2, 3-3, 3-4, 4, 5, 6, 7, 8, 9, 9-1, 10, 10-1), общих повторяющихся стадий — 0.",
+    "Присвоена сквозная нумерация 1..22; номер изменился у 21 соединений."
+  ],
+  "соединения": [
+    {
+      "номер": 1,
+      "исходный_номер": "1",
+      "smiles": "N=S(=O)(CCCC(F)(F)F)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C8H15F3N2O3S",
+      "молекулярная_масса": 276.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 2,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CCC1CCCC1)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C11H22N2O3S",
+      "молекулярная_масса": 262.38,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 3,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CCC1CCC1)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C10H20N2O3S",
+      "молекулярная_масса": 248.35,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 4,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CCC1CC1)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C9H18N2O3S",
+      "молекулярная_масса": 234.32,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 5,
+      "исходный_номер": null,
+      "smiles": "CC(CCS(=N)(=O)CC[C@H](N)C(=O)O)C(F)(F)F",
+      "брутто_формула": "C9H17F3N2O3S",
+      "молекулярная_масса": 290.31,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 6,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CCC1CC(F)(F)C1)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C10H18F2N2O3S",
+      "молекулярная_масса": 284.33,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 7,
+      "исходный_номер": null,
+      "smiles": "CC(C)(C)CCCS(=N)(=O)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C11H24N2O3S",
+      "молекулярная_масса": 264.39,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 8,
+      "исходный_номер": "2",
+      "smiles": "N=S(=O)(CC[C@H](N)C(=O)O)CCC1(O)CCC1",
+      "брутто_формула": "C10H20N2O4S",
+      "молекулярная_масса": 264.35,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 9,
+      "исходный_номер": "3",
+      "smiles": "N=S(=O)(CCC(O)C(F)(F)F)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C8H15F3N2O4S",
+      "молекулярная_масса": 292.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 10,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CC[C@H](N)C(=O)O)CCC1(F)CCC1",
+      "брутто_формула": "C10H19FN2O3S",
+      "молекулярная_масса": 266.34,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 11,
+      "исходный_номер": null,
+      "smiles": "CC(O)(CCS(=N)(=O)CC[C@H](N)C(=O)O)C(F)(F)F",
+      "брутто_формула": "C9H17F3N2O4S",
+      "молекулярная_масса": 306.31,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 12,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CC[C@H](N)C(=O)O)CCC(O)(C(F)(F)F)C(F)(F)F",
+      "брутто_формула": "C9H14F6N2O4S",
+      "молекулярная_масса": 360.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 13,
+      "исходный_номер": null,
+      "smiles": "N=S(=O)(CC[C@H](N)C(=O)O)CCC(F)(F)C(F)(F)F",
+      "брутто_формула": "C8H13F5N2O3S",
+      "молекулярная_масса": 312.26,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 14,
+      "исходный_номер": "4",
+      "smiles": "N=[S@](=O)(CC[C@@H](O)C(F)(F)F)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C8H15F3N2O4S",
+      "молекулярная_масса": 292.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 15,
+      "исходный_номер": "5",
+      "smiles": "N=[S@@](=O)(CC[C@H](N)C(=O)O)CC[C@H](O)C(F)(F)F",
+      "брутто_формула": "C8H15F3N2O4S",
+      "молекулярная_масса": 292.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 16,
+      "исходный_номер": "6",
+      "smiles": "N=[S@@](=O)(CC[C@H](N)C(=O)O)CCC1(O)CCC1",
+      "брутто_формула": "C10H20N2O4S",
+      "молекулярная_масса": 264.35,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 17,
+      "исходный_номер": "7",
+      "smiles": "N=[S@](=O)(CCCC(F)(F)F)CC[C@H](N)C(=O)O",
+      "брутто_формула": "C8H15F3N2O3S",
+      "молекулярная_масса": 276.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 18,
+      "исходный_номер": "8",
+      "smiles": "N=[S@@](=O)(CC[C@H](N)C(=O)O)CCC(O)(C(F)(F)F)C(F)(F)F",
+      "брутто_формула": "C9H14F6N2O4S",
+      "молекулярная_масса": 360.28,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 19,
+      "исходный_номер": "9",
+      "smiles": "CCOC(=O)[C@@H](N)CCS(=N)(=O)CCCC(F)(F)F",
+      "брутто_формула": "C10H19F3N2O3S",
+      "молекулярная_масса": 304.33,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 20,
+      "исходный_номер": null,
+      "smiles": "CC(C)OC(=O)[C@@H](N)CCS(=N)(=O)CCCC(F)(F)F",
+      "брутто_формула": "C11H21F3N2O3S",
+      "молекулярная_масса": 318.36,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 21,
+      "исходный_номер": "10",
+      "smiles": "CCOC(=O)[C@@H](N)CCS(=N)(=O)CCC(O)C(F)(F)F",
+      "брутто_формула": "C10H19F3N2O4S",
+      "молекулярная_масса": 320.33,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 22,
+      "исходный_номер": null,
+      "smiles": "CC(C)OC(=O)[C@@H](N)CCS(=N)(=O)CCC(O)C(F)(F)F",
+      "брутто_формула": "C11H21F3N2O4S",
+      "молекулярная_масса": 334.36,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    }
+  ],
+  "формула_маркуша": {
+    "режим_mcs": "строгий (элементы и кратности связей)",
+    "атомов_в_ядре": 12,
+    "ядро_smiles": "CCS(=N)(=O)CC[C@H](N)C(=O)O",
+    "формула_cxsmiles": "*CCS(=N)(=O)CC[C@H](N)C(=O)O* |$R1;;;;;;;;;;;;;R2$|",
+    "ядро_smarts": "[#7&!R]=&!@[#16&!R](=&!@[#8&!R])(-&!@[#6&!R]-&!@[#6&!R])-&!@[#6&!R]-&!@[#6&!R]-&!@[#6&!R](-&!@[#7&!R])-&!@[#6&!R](=&!@[#8&!R])-&!@[#8&!R]",
+    "переменных_атомов": 0,
+    "r_позиций": 2,
+    "предупреждения": [],
+    "выбранный_вариант": "medium",
+    "варианты": {
+      "narrow": {
+        "название": "Узкий (консервативный)",
+        "покрытие": "22/22",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 19,
+        "отношение_к_примерам": 0.9,
+        "пустых_альтернатив": 0,
+        "всего_альтернатив": 17,
+        "доля_пустых_процент": 0.0,
+        "химическая_валидность_процент": 100.0,
+        "комбинаций_проверено": 19,
+        "полный_перебор": true,
+        "перечень_пустых": [],
+        "определения": [
+          "R1 is substituent (5 heavy atoms), ring substituent (5 heavy atoms), cyclobutyl, cyclopropyl, substituent (6 heavy atoms), ring substituent (6 heavy atoms), substituent (5 heavy atoms), ring substituent (5 heavy atoms), substituent (6 heavy atoms), ring substituent (5 heavy atoms), substituent (7 heavy atoms), substituent (10 heavy atoms), substituent (7 heavy atoms), substituent (6 heavy atoms) or substituent (6 heavy atoms);",
+          "R2 is absent, ethyl or isopropyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      },
+      "medium": {
+        "название": "Средний (сбалансированный)",
+        "покрытие": "22/22",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 209,
+        "отношение_к_примерам": 9.5,
+        "пустых_альтернатив": 7,
+        "всего_альтернатив": 29,
+        "доля_пустых_процент": 24.14,
+        "химическая_валидность_процент": 100.0,
+        "комбинаций_проверено": 209,
+        "полный_перебор": true,
+        "перечень_пустых": [
+          "R1 = ring substituent (6 heavy atoms)",
+          "R2 = methyl",
+          "R2 = n-propyl",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = tert-butyl"
+        ],
+        "определения": [
+          "R1 is substituent (5 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), substituent (7 heavy atoms), substituent (10 heavy atoms), substituent (7 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), C3-C6 cycloalkyl, ring substituent (6 heavy atoms), ring substituent (5 heavy atoms), ring substituent (5 heavy atoms) or substituent (5 heavy atoms);",
+          "R2 is absent or C1-C4 alkyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      },
+      "broad": {
+        "название": "Широкий (агрессивный)",
+        "покрытие": "22/22",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 465,
+        "отношение_к_примерам": 21.1,
+        "пустых_альтернатив": 22,
+        "всего_альтернатив": 45,
+        "доля_пустых_процент": 48.89,
+        "химическая_валидность_процент": 100.0,
+        "комбинаций_проверено": 400,
+        "полный_перебор": false,
+        "перечень_пустых": [
+          "R1 = ring substituent (6 heavy atoms)",
+          "R1 = methyl",
+          "R1 = ethyl",
+          "R1 = n-propyl",
+          "R1 = isopropyl",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = tert-butyl",
+          "R1 = substituent (5 heavy atoms)",
+          "R1 = substituent (6 heavy atoms)",
+          "R1 = substituent (5 heavy atoms)",
+          "R2 = methyl",
+          "R2 = n-propyl",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = substituent (4 heavy atoms)",
+          "R2 = tert-butyl",
+          "R2 = substituent (5 heavy atoms)",
+          "R2 = substituent (6 heavy atoms)",
+          "R2 = substituent (5 heavy atoms)",
+          "R2 = substituent (5 heavy atoms)"
+        ],
+        "определения": [
+          "R1 is substituent (5 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), substituent (7 heavy atoms), substituent (10 heavy atoms), substituent (7 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), C3-C6 cycloalkyl, ring substituent (6 heavy atoms), ring substituent (5 heavy atoms), ring substituent (5 heavy atoms) or C1-C6 alkyl;",
+          "R2 is absent or C1-C6 alkyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      }
+    }
+  },
+  "валидация": {
+    "итог": "проверок: 15; ошибок: 0; предупреждений: 3; замечаний: 0",
+    "проверок": 15,
+    "ошибок": 0,
+    "предупреждений": 3,
+    "статистика": {
+      "соединений": 22,
+      "с методикой синтеза": 22,
+      "с биологическими данными": 0,
+      "протоколов испытаний": 1,
+      "общих промежуточных стадий": 0
+    },
+    "находки": [
+      {
+        "уровень": "warning",
+        "код": "SYNTHESIS_WITHOUT_ACTIVITY",
+        "сообщение": "Соединения 1-22 синтезированы, но результатов испытаний нет.",
+        "подсказка": ""
+      },
+      {
+        "уровень": "warning",
+        "код": "ORPHAN_PROTOCOL",
+        "сообщение": "Протокол «GCL» описан, но ни одного результата по нему нет.",
+        "подсказка": "В RU 2704967 такие протоколы без результатов — отмеченный дефект."
+      },
+      {
+        "уровень": "warning",
+        "код": "MARKUSH_UNSUPPORTED_ALTERNATIVES",
+        "сообщение": "В варианте «Средний (сбалансированный)» не подтверждены примерами 7 из 29 альтернатив (24.14%): R1 = ring substituent (6 heavy atoms), R2 = methyl, R2 = n-propyl, R2 = substituent (4 heavy atoms), R2 = substituent (4 heavy atoms), R2 = substituent (4 heavy atoms) и др..",
+        "подсказка": "По п. 53 Правил и обзору ФИПС 2024 на каждую альтернативу нужен пример осуществления либо теоретическое обоснование со ссылкой на уровень техники."
+      }
+    ]
+  },
+  "качество_перевода": {
+    "средняя_остаточная_кириллица_процент": 0.0,
+    "максимум_по_фрагменту_процент": 0.0,
+    "фрагментов_на_ручную_правку": 0,
+    "всего_фрагментов": 71
+  },
+  "пометки": [
+    "Методики и протоколы переведены на английский по правилам (без LLM). Средняя доля непереведённой кириллицы — 0.0%, максимум по фрагменту — 0.0%. Фрагментов, требующих ручной правки: 0. Непереведённое — это, как правило, систематические химические названия; факты, числа, выходы и аналитика сохранены без изменений."
+  ],
+  "замечания_к_формуле_изобретения": [],
+  "формула_изобретения": [
+    {
+      "номер": 1,
+      "независимый": true,
+      "объект": "compound",
+      "текст": "A compound having the structure of Formula (I), or a pharmaceutically acceptable salt or solvate thereof, wherein: R1 is substituent (5 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), substituent (7 heavy atoms), substituent (10 heavy atoms), substituent (7 heavy atoms), substituent (6 heavy atoms), substituent (6 heavy atoms), C3-C6 cycloalkyl, ring substituent (6 heavy atoms), ring substituent (5 heavy atoms), ring substituent (5 heavy atoms) or substituent (5 heavy atoms); R2 is absent or C1-C4 alkyl; and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence."
+    },
+    {
+      "номер": 2,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "The compound of claim 1, or a pharmaceutically acceptable salt thereof, wherein R1 is substituent (5 heavy atoms), substituent (6 heavy atoms), substituent (7 heavy atoms), substituent (10 heavy atoms), C3-C6 cycloalkyl, ring substituent (6 heavy atoms) or ring substituent (5 heavy atoms)."
+    },
+    {
+      "номер": 3,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "The compound of claim 1, or a pharmaceutically acceptable salt thereof, wherein R2 is C1-C4 alkyl."
+    },
+    {
+      "номер": 4,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "A compound according to claim 1, or a pharmaceutically acceptable salt thereof, wherein the compound is any one of compounds 1 to 22 as set out in Table 1."
+    },
+    {
+      "номер": 5,
+      "независимый": false,
+      "объект": "composition",
+      "текст": "A pharmaceutical composition comprising a compound according to any one of the preceding claims, or a pharmaceutically acceptable salt or solvate thereof, and a pharmaceutically acceptable carrier or excipient."
+    },
+    {
+      "номер": 6,
+      "независимый": false,
+      "объект": "use",
+      "текст": "A compound according to claim 1, or a pharmaceutically acceptable salt or solvate thereof, for use in the treatment of ovarian cancer."
+    },
+    {
+      "номер": 7,
+      "независимый": false,
+      "объект": "use",
+      "текст": "A method of treating ovarian cancer, the method comprising administering to a subject in need thereof a therapeutically effective amount of a compound according to claim 1, or of a pharmaceutically acceptable salt or solvate thereof."
+    }
+  ]
+}

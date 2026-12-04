@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f2f3f1" />
+  <title>PatentForge — проект патентной заявки</title>
+  <link rel="stylesheet" href="./static/fonts.css?v=20261204" />
+  <link rel="stylesheet" href="./static/styles.css?v=20261204" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержимому</a>
+
+  <!-- Иконки: один набор, одна толщина линии -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+      <symbol id="i-formula" viewBox="0 0 24 24"><path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M12 3v4M19 15l3 2M5 15l-3 2"/><circle cx="12" cy="11" r="2.2"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h3M9 13h7M9 17h7"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l4.5 4.5L20 6"/></symbol>
+      <symbol id="i-checks" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></symbol>
+      <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.3"/></symbol>
+      <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.3"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="#setup" aria-label="PatentForge, к исходным материалам">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-formula"/></svg>
+      <span>PatentForge</span>
+    </a>
+    <p class="project-state" id="project-state">Проект ещё не собран</p>
+    <div class="topbar-actions">
+      <a class="issues-link" id="issues-link" href="#checks" hidden></a>
+      <div class="split-button" id="export-group">
+        <button type="button" class="btn btn-primary" id="export-docx" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          Скачать DOCX
+        </button>
+        <button type="button" class="btn btn-primary btn-icon" id="export-more" aria-label="Другие форматы" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="menu" id="export-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-export="appendix">
+            <span class="menu-title">Протокол проверок, .docx</span>
+            <span class="menu-hint">Метрики формулы, карта перенумерации, журнал источников</span>
+          </button>
+          <button type="button" role="menuitem" data-export="md">
+            <span class="menu-title">Текст для вычитки, .md</span>
+            <span class="menu-hint">Markdown, удобно сравнивать версии</span>
+          </button>
+          <button type="button" role="menuitem" data-export="json">
+            <span class="menu-title">Отчёт с метриками, .json</span>
+            <span class="menu-hint">Карта перенумерации, метрики формулы, проверки</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidenav" aria-label="Разделы">
+      <ul>
+        <li><a href="#setup" data-view="setup"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg><span>Материалы</span></a></li>
+        <li><a href="#markush" data-view="markush"><svg class="icon" aria-hidden="true"><use href="#i-formula"/></svg><span>Формула (I)</span></a></li>
+        <li><a href="#compounds" data-view="compounds"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg><span>Соединения</span><span class="nav-count" id="nav-compounds"></span></a></li>
+        <li><a href="#document" data-view="document"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg><span>Текст заявки</span></a></li>
+        <li><a href="#checks" data-view="checks"><svg class="icon" aria-hidden="true"><use href="#i-checks"/></svg><span>Проверки</span><span class="nav-count" id="nav-checks"></span></a></li>
+        <li><a href="#log" data-view="log"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg><span>Журнал</span></a></li>
+      </ul>
+      <p class="server-status" id="server-status"><span class="status-dot" aria-hidden="true"></span><span id="server-status-text">Проверяю сервер…</span></p>
+    </nav>
+
+    <main id="main" tabindex="-1">
+
+      <!-- ============ МАТЕРИАЛЫ ============ -->
+      <section class="view" id="view-setup" data-view="setup" aria-labelledby="h-setup">
+        <header class="view-head">
+          <h1 id="h-setup">Исходные материалы</h1>
+          <p>SDF со структурами, таблица активности, записки синтетика и биолога. Из них собирается проект международной заявки в DOCX.</p>
+        </header>
+
+        <div class="setup-grid">
+          <div class="setup-main">
+            <section class="panel" aria-labelledby="h-case">
+              <h2 id="h-case">Данные на сервере</h2>
+              <p class="muted">Если материалы уже лежат на сервере, укажите папку с ними — загружать файлы не нужно.</p>
+              <div class="field">
+                <label for="folder-path">Путь к папке</label>
+                <input type="text" id="folder-path" name="folder-path" autocomplete="off" spellcheck="false" translate="no" placeholder="/путь/к/папке/с/материалами" />
+              </div>
+              <p class="folder-check" id="folder-check" role="status" aria-live="polite"></p>
+              <div class="folder-actions">
+                <button type="button" class="btn btn-quiet" id="check-folder" disabled>Проверить папку</button>
+                <button type="button" class="btn btn-primary" id="run-case" disabled>Собрать из папки на сервере</button>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="h-upload">
+              <h2 id="h-upload">Свои файлы</h2>
+              <label class="dropzone" id="dropzone">
+                <input type="file" id="file-input" class="visually-hidden" multiple accept=".sdf,.sd,.mol,.xlsx,.xlsm,.csv,.tsv,.docx,.md,.txt" />
+                <svg class="icon icon-lg" aria-hidden="true"><use href="#i-upload"/></svg>
+                <span class="dz-title">Перетащите файлы сюда или выберите на компьютере</span>
+                <span class="dz-hint">Тип файла определяется по расширению: .sdf .mol — структуры; .xlsx .csv .tsv — результаты; .docx .md .txt — записки</span>
+              </label>
+
+              <ul class="inputs-checklist" id="inputs-checklist" aria-label="Что уже добавлено"></ul>
+              <ul class="file-list" id="file-list"></ul>
+
+              <div class="run-row">
+                <p class="run-hint" id="run-hint">Добавьте хотя бы один SDF или укажите папку.</p>
+                <button type="button" class="btn btn-primary" id="run-files" disabled>Собрать проект заявки</button>
+              </div>
+            </section>
+          </div>
+
+          <div class="setup-side">
+            <section class="panel" aria-labelledby="h-scale">
+              <div class="panel-head">
+                <h2 id="h-scale">Категории активности</h2>
+                <button type="button" class="btn btn-quiet btn-sm" id="reset-scale">По умолчанию</button>
+              </div>
+              <div class="scale" id="scale-strip" aria-hidden="true"></div>
+              <div class="bounds">
+                <div class="field">
+                  <label for="bound-1">Граница A/B, нМ</label>
+                  <input type="number" id="bound-1" name="bound-1" inputmode="decimal" min="0" step="any" value="50" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="bound-2">Граница B/C, нМ</label>
+                  <input type="number" id="bound-2" name="bound-2" inputmode="decimal" min="0" step="any" value="1000" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="bound-3">Граница C/D, нМ</label>
+                  <input type="number" id="bound-3" name="bound-3" inputmode="decimal" min="0" step="any" value="10000" autocomplete="off" />
+                </div>
+              </div>
+              <p class="field-error" id="scale-error" role="alert" hidden></p>
+            </section>
+
+            <section class="panel" aria-labelledby="h-params">
+              <h2 id="h-params">Параметры документа</h2>
+
+              <fieldset class="field">
+                <legend>Объём независимого пункта</legend>
+                <div class="segmented" role="radiogroup">
+                  <label><input type="radio" name="variant" value="narrow" /><span>Узкий</span></label>
+                  <label><input type="radio" name="variant" value="medium" checked /><span>Средний</span></label>
+                  <label><input type="radio" name="variant" value="broad" /><span>Широкий</span></label>
+                </div>
+                <p class="field-hint" id="variant-hint"></p>
+              </fieldset>
+
+              <fieldset class="field">
+                <legend>Язык документа</legend>
+                <div class="segmented" role="radiogroup">
+                  <label><input type="radio" name="language" value="en" checked /><span>Английский</span></label>
+                  <label><input type="radio" name="language" value="ru" /><span>Русский</span></label>
+                </div>
+              </fieldset>
+
+              <div class="field">
+                <label for="order">Порядок нумерации соединений</label>
+                <select id="order" name="order">
+                  <option value="source" selected>Как в исходных файлах</option>
+                  <option value="potency">По активности, от сильных к слабым</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="applicant">Заявитель</label>
+                <input type="text" id="applicant" name="applicant" autocomplete="organization" placeholder="ООО «ХимРар»…" />
+              </div>
+
+              <div class="field">
+                <label for="title">Название изобретения</label>
+                <input type="text" id="title" name="title" autocomplete="off" placeholder="Пусто — название составится по мишени…" />
+              </div>
+
+              <div class="field">
+                <label for="inventor-input">Авторы</label>
+                <div class="chips-input" id="inventors-box">
+                  <ul class="chips" id="inventors-chips"></ul>
+                  <input type="text" id="inventor-input" name="inventor" autocomplete="off" placeholder="Иванов И. И., Enter…" />
+                </div>
+                <p class="field-hint">Enter или точка с запятой добавляет автора.</p>
+              </div>
+
+              <div class="checks-stack">
+                <label class="check"><input type="checkbox" id="chk-translate" checked /><span>Переводить методики синтеза на английский</span></label>
+                <label class="check"><input type="checkbox" id="chk-structures" checked /><span>Вставлять в DOCX рисунки структур</span></label>
+                <label class="check"><input type="checkbox" id="chk-appendix" /><span>Вложить протокол проверок ещё и внутрь файла заявки (отдельным файлом он доступен всегда)</span></label>
+              </div>
+
+              <details class="disclosure">
+                <summary>Параметры расчёта</summary>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="min-examples">Минимум примеров для обобщения</label>
+                    <input type="number" id="min-examples" name="min-examples" min="1" max="20" value="2" inputmode="numeric" />
+                  </div>
+                  <div class="field">
+                    <label for="validity-samples">Комбинаций для проверки валидности</label>
+                    <input type="number" id="validity-samples" name="validity-samples" min="50" max="5000" value="400" inputmode="numeric" />
+                  </div>
+                  <div class="field">
+                    <label for="mcs-timeout">Лимит поиска общего каркаса, с</label>
+                    <input type="number" id="mcs-timeout" name="mcs-timeout" min="10" max="600" value="120" inputmode="numeric" />
+                  </div>
+                </div>
+                <label class="check"><input type="checkbox" id="chk-llm" /><span>Править английский через LLM (правка с изменённым числом отклоняется)</span></label>
+              </details>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ФОРМУЛА (I) ============ -->
+      <section class="view" id="view-markush" data-view="markush" aria-labelledby="h-markush" hidden>
+        <header class="view-head">
+          <h1 id="h-markush">Формула (I)</h1>
+          <p id="markush-lead"></p>
+        </header>
+        <div class="needs-project"></div>
+        <div class="built-only">
+          <div class="markush-grid">
+            <figure class="panel formula-figure">
+              <div class="formula-stage" id="formula-stage"></div>
+              <figcaption>X — переменные атомы кольца, R — заместители. Пунктир — связь, которая в разных соединениях одинарная или двойная.</figcaption>
+              <details class="disclosure">
+                <summary>Машинная запись формулы (CXSMILES)</summary>
+                <p class="muted small">Строка для ChemDraw и RDKit. Звёздочки — переменные позиции, подписи X и R перечислены в конце по порядку атомов.</p>
+                <pre class="code-block" id="formula-cxsmiles" translate="no"></pre>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-quiet btn-sm" id="copy-cxsmiles"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Копировать</button>
+                  <a class="btn btn-quiet btn-sm" id="download-formula-png" download="formula_I.png"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Рисунок, PNG</a>
+                </div>
+              </details>
+            </figure>
+
+            <section class="panel" aria-labelledby="h-variants">
+              <h2 id="h-variants">Три варианта охвата</h2>
+              <p class="muted">Чем шире формула, тем больше она защищает и тем труднее её обосновать примерами. Нажмите на вариант, чтобы посмотреть его определения.</p>
+              <div class="table-wrap">
+                <table class="compare" id="variant-table"></table>
+              </div>
+              <div class="apply-row" id="apply-row" hidden>
+                <p id="apply-text"></p>
+                <button type="button" class="btn btn-primary" id="apply-variant">Применить к заявке</button>
+              </div>
+            </section>
+          </div>
+
+          <div class="notes" id="markush-notes"></div>
+
+          <section class="panel" aria-labelledby="h-defs">
+            <h2 id="h-defs">Определения переменных</h2>
+            <p class="muted">Под каждым значением — номера соединений-примеров, на которых оно основано.</p>
+            <dl class="defs" id="defs-list"></dl>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ СОЕДИНЕНИЯ ============ -->
+      <section class="view" id="view-compounds" data-view="compounds" aria-labelledby="h-compounds" hidden>
+        <header class="view-head">
+          <h1 id="h-compounds">Соединения</h1>
+          <p id="compounds-lead"></p>
+        </header>
+        <div class="needs-project"></div>
+        <div class="built-only">
+          <div class="toolbar">
+            <div class="field field-inline">
+              <label for="compound-search" class="visually-hidden">Поиск соединения</label>
+              <input type="search" id="compound-search" name="compound-search" autocomplete="off" spellcheck="false" placeholder="№, обозначение или брутто-формула…" />
+            </div>
+            <div class="segmented" role="radiogroup" aria-label="Фильтр">
+              <label><input type="radio" name="cfilter" value="all" checked /><span>Все</span></label>
+              <label><input type="radio" name="cfilter" value="no_synth" /><span>Без методики</span></label>
+              <label><input type="radio" name="cfilter" value="no_activity" /><span>Без активности</span></label>
+              <label><input type="radio" name="cfilter" value="scaffold" /><span>Каркасные вариации</span></label>
+            </div>
+            <div class="legend" id="cat-legend" aria-label="Категории активности"></div>
+          </div>
+          <div class="panel panel-flush">
+            <div class="table-wrap">
+              <table class="data-table" id="compound-table"></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ТЕКСТ ЗАЯВКИ ============ -->
+      <section class="view" id="view-document" data-view="document" aria-labelledby="h-document" hidden>
+        <header class="view-head">
+          <h1 id="h-document">Текст заявки</h1>
+          <p>Предпросмотр того, что попадёт в DOCX. Нумерация абзацев — как в документе.</p>
+        </header>
+        <div class="needs-project"></div>
+        <div class="built-only doc-grid">
+          <nav class="doc-outline" aria-label="Содержание заявки" id="doc-outline"></nav>
+          <div class="doc-main">
+            <div class="doc-toolbar">
+              <div class="field field-inline">
+                <label for="doc-search" class="visually-hidden">Поиск по тексту</label>
+                <input type="search" id="doc-search" name="doc-search" autocomplete="off" spellcheck="false" placeholder="Найти в тексте: USP1, [0037], compound 13…" />
+              </div>
+              <p class="search-count" id="doc-search-count" aria-live="polite"></p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-quiet btn-sm btn-icon" id="doc-prev" aria-label="Предыдущее совпадение" disabled><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+                <button type="button" class="btn btn-quiet btn-sm btn-icon" id="doc-next" aria-label="Следующее совпадение" disabled><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              </div>
+            </div>
+            <div class="notes" id="doc-notes"></div>
+            <article class="paper" id="paper"></article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ПРОВЕРКИ ============ -->
+      <section class="view" id="view-checks" data-view="checks" aria-labelledby="h-checks" hidden>
+        <header class="view-head">
+          <h1 id="h-checks">Проверки</h1>
+          <p id="checks-lead"></p>
+        </header>
+        <div class="needs-project"></div>
+        <div class="built-only" id="checks-body"></div>
+      </section>
+
+      <!-- ============ ЖУРНАЛ ============ -->
+      <section class="view" id="view-log" data-view="log" aria-labelledby="h-log" hidden>
+        <header class="view-head">
+          <h1 id="h-log">Журнал</h1>
+          <p>Как прочитаны файлы и какой номер получило каждое соединение.</p>
+        </header>
+        <div class="needs-project"></div>
+        <div class="built-only log-grid">
+          <section class="panel" aria-labelledby="h-ingest">
+            <h2 id="h-ingest">Чтение источников</h2>
+            <ol class="ingest" id="ingest-list"></ol>
+          </section>
+          <section class="panel panel-flush" aria-labelledby="h-renumber">
+            <h2 id="h-renumber" class="panel-flush-title">Перенумерация</h2>
+            <div class="table-wrap">
+              <table class="data-table" id="renumber-table"></table>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Карточка соединения -->
+  <dialog class="sheet" id="compound-dialog" aria-labelledby="cd-title">
+    <div class="sheet-head">
+      <div>
+        <h2 id="cd-title">Соединение</h2>
+        <p class="muted" id="cd-sub"></p>
+      </div>
+      <button type="button" class="btn btn-quiet btn-icon" id="cd-close" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body" id="cd-body"></div>
+  </dialog>
+
+  <!-- Идёт сборка -->
+  <dialog class="busy" id="busy-dialog" aria-labelledby="busy-title" aria-describedby="busy-text">
+    <h2 id="busy-title">Собираю проект заявки</h2>
+    <p id="busy-text">Чтение файлов, нумерация соединений, формула Маркуша с метриками, текст заявки и проверки.</p>
+    <div class="progress" aria-hidden="true"><span></span></div>
+    <p class="busy-time" id="busy-time" aria-live="off">Прошло 0:00</p>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="./static/app.js?v=20261204"></script>
+</body>
+</html>

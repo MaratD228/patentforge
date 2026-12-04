@@ -1,0 +1,90 @@
+{
+ "1": {
+  "name": "(2S)-2-amino-4-[S-(4,4,4-trifluorobutyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCCC(F)(F)F"
+ },
+ "1-1": {
+  "name": "(2S)-2-amino-4-[S-(2-cyclopentylethyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1CCCC1"
+ },
+ "1-2": {
+  "name": "(2S)-2-amino-4-[S-(2-cyclobutylethyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1CCC1"
+ },
+ "1-3": {
+  "name": "(2S)-2-amino-4-[S-(2-cyclopropylethyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1CC1"
+ },
+ "1-4": {
+  "name": "(2S)-2-amino-4-[S-(4,4,4-trifluoro-3-methylbutyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC(C(F)(F)F)C"
+ },
+ "1-5": {
+  "name": "(2S)-2-amino-4-{S-[2-(3,3-difluorocyclobutyl)ethyl]sulfonimidoyl}butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1CC(C1)(F)F"
+ },
+ "1-6": {
+  "name": "(2S)-2-amino-4-[S-(4,4-dimethylpentyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCCC(C)(C)C"
+ },
+ "2": {
+  "name": "(2S)-2-amino-4-{S-[2-(1-hydroxycyclobutyl)ethyl]sulfonimidoyl}butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1(CCC1)O"
+ },
+ "3": {
+  "name": "(2S)-2-amino-4-[S-(4,4,4-trifluoro-3-hydroxybutyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC(C(F)(F)F)O"
+ },
+ "3-1": {
+  "name": "(2S)-2-amino-4-{S-[2-(1-fluorocyclobutyl)ethyl]sulfonimidoyl}butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC1(CCC1)F"
+ },
+ "3-2": {
+  "name": "(2S)-2-amino-4-[S-(4,4,4-trifluoro-3-hydroxy-3-methylbutyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC(C(F)(F)F)(C)O"
+ },
+ "3-3": {
+  "name": "(2S)-2-amino-4-{S-[4,4,4-trifluoro-3-hydroxy-3-(trifluoromethyl)butyl]sulfonimidoyl}butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC(C(F)(F)F)(C(F)(F)F)O"
+ },
+ "3-4": {
+  "name": "(2S)-2-amino-4-[S-(3,3,4,4,4-pentafluorobutyl)sulfonimidoyl]butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CCS(=O)(=N)CCC(C(F)(F)F)(F)F"
+ },
+ "4": {
+  "name": "(S)-2-amino-4-((R,3R)-4,4,4-trifluoro-3-hydroxybutylsulfonimidoyl)butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CC[S@](=O)(=N)CC[C@H](C(F)(F)F)O"
+ },
+ "5": {
+  "name": "(S)-2-amino-4-((R,3S)-4,4,4-trifluoro-3-hydroxybutylsulfonimidoyl)butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CC[S@](=O)(=N)CC[C@@H](C(F)(F)F)O"
+ },
+ "6": {
+  "name": "(S)-2-amino-4-((R)-2-(1-hydroxycyclobutyl)ethylsulfonimidoyl)butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CC[S@](=O)(=N)CCC1(CCC1)O"
+ },
+ "7": {
+  "name": "(S)-2-amino-4-((S)-4,4,4-trifluorobutylsulfonimidoyl)butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CC[S@](=O)(=N)CCCC(F)(F)F"
+ },
+ "8": {
+  "name": "(S)-2-amino-4-((R)-4,4,4-trifluoro-3-hydroxy-3-(trifluoromethyl)butylsulfonimidoyl)butanoic acid",
+  "smiles": "N[C@H](C(=O)O)CC[S@](=O)(=N)CCC(C(F)(F)F)(C(F)(F)F)O"
+ },
+ "9": {
+  "name": "Ethyl (2S)-2-amino-4-[S-(4,4,4-trifluorobutyl)sulfonimidoyl]butanoate",
+  "smiles": "N[C@H](C(=O)OCC)CCS(=O)(=N)CCCC(F)(F)F"
+ },
+ "9-1": {
+  "name": "Isopropyl (2S)-2-amino-4-[S-(4,4,4-trifluorobutyl)sulfonimidoyl]butanoate",
+  "smiles": "N[C@H](C(=O)OC(C)C)CCS(=O)(=N)CCCC(F)(F)F"
+ },
+ "10": {
+  "name": "Ethyl (2S)-2-amino-4-[S-(4,4,4-trifluoro-3-hydroxybutyl)sulfonimidoyl]butanoate",
+  "smiles": "N[C@H](C(=O)OCC)CCS(=O)(=N)CCC(C(F)(F)F)O"
+ },
+ "10-1": {
+  "name": "Isopropyl (2S)-2-amino-4-[S-(4,4,4-trifluoro-3-hydroxybutyl)sulfonimidoyl]butanoate",
+  "smiles": "N[C@H](C(=O)OC(C)C)CCS(=O)(=N)CCC(C(F)(F)F)O"
+ }
+}

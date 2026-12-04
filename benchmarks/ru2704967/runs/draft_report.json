@@ -1,0 +1,483 @@
+{
+  "входные_файлы": {
+    "структуры": [
+      "izoxazoline_mols.sdf"
+    ],
+    "таблицы": [
+      "Характеристики_соединений.xlsx"
+    ],
+    "синтез": [
+      "Записка синтетика RU2704967.docx"
+    ],
+    "биология": [
+      "Записка биолога RU2704967.docx"
+    ],
+    "не_распознано": []
+  },
+  "журнал_сопоставления": [
+    "протоколы биологии: Записка биолога RU2704967.docx",
+    "записки по синтезу: Записка синтетика RU2704967.docx",
+    "таблицы результатов: Характеристики_соединений.xlsx",
+    "структуры (SDF): izoxazoline_mols.sdf",
+    "izoxazoline_mols.sdf: прочитано 15 структур, исходная нумерация есть у 15 из 15.",
+    "Записка биолога RU2704967.docx: распознано протоколов испытаний — 2 (AUC, cellular).",
+    "Записка синтетика RU2704967.docx: методик синтеза — 15 (исходные номера 1a, 1b, 1c, 1d, 1e, 1f, 1g, 1h, 1i, 1j, 1k, 1l, 1m, 1n, 1o), общих повторяющихся стадий — 0.",
+    "Присвоена сквозная нумерация 1..15; номер изменился у 15 соединений."
+  ],
+  "соединения": [
+    {
+      "номер": 1,
+      "исходный_номер": null,
+      "smiles": "CCn1cc(C2=NOC(C(=O)Nc3c(C)cccc3C)C2)nc1C",
+      "брутто_формула": "C18H22N4O2",
+      "молекулярная_масса": 326.4,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 2,
+      "исходный_номер": null,
+      "smiles": "CCn1cc(C2=NOC(C(=O)Nc3ccc(C)cc3Cl)C2)nc1C",
+      "брутто_формула": "C17H19ClN4O2",
+      "молекулярная_масса": 346.82,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 3,
+      "исходный_номер": null,
+      "smiles": "CCn1cc(C2=NOC(C(=O)Nc3c(C)cc(C)cc3C)C2)nc1C",
+      "брутто_формула": "C19H24N4O2",
+      "молекулярная_масса": 340.43,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 4,
+      "исходный_номер": null,
+      "smiles": "CCn1cc(C2=NOC(C(=O)Nc3ccc(OC)c(C(F)(F)F)c3)C2)nc1C",
+      "брутто_формула": "C18H19F3N4O3",
+      "молекулярная_масса": 396.37,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 5,
+      "исходный_номер": null,
+      "smiles": "CCn1cc(C2=NOC(C(=O)Nc3ccc(C)c(C)c3)C2)nc1C",
+      "брутто_формула": "C18H22N4O2",
+      "молекулярная_масса": 326.4,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 6,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3c(C)cccc3C)C2)c(Cl)[nH]1",
+      "брутто_формула": "C19H23ClN4O2",
+      "молекулярная_масса": 374.87,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 7,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3c(C)cccc3Cl)C2)c(Cl)[nH]1",
+      "брутто_формула": "C18H20Cl2N4O2",
+      "молекулярная_масса": 395.29,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 8,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3ccc(Cl)cc3C(F)(F)F)C2)c(Cl)[nH]1",
+      "брутто_формула": "C18H17Cl2F3N4O2",
+      "молекулярная_масса": 449.26,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 9,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3ccc(OC(F)(F)F)cc3)C2)c(Cl)[nH]1",
+      "брутто_формула": "C18H18ClF3N4O3",
+      "молекулярная_масса": 430.81,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 10,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3ccc(C)c(C)c3)C2)c(Cl)[nH]1",
+      "брутто_формула": "C19H23ClN4O2",
+      "молекулярная_масса": 374.87,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 11,
+      "исходный_номер": null,
+      "smiles": "CCc1nc(C2=NOC(C(=O)Nc3ccc(C#N)c(C#N)c3)C2)cn1C",
+      "брутто_формула": "C18H16N6O2",
+      "молекулярная_масса": 348.37,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 12,
+      "исходный_номер": null,
+      "smiles": "Cc1nc(C2=NOC(C(=O)Nc3cc(Cl)ccn3)C2)cn1C",
+      "брутто_формула": "C14H14ClN5O2",
+      "молекулярная_масса": 319.75,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 13,
+      "исходный_номер": null,
+      "smiles": "CCc1nc(C2=NOC(C(=O)Nc3ccc(OC(C)C)c(C#N)c3)C2)cn1CC",
+      "брутто_формула": "C21H25N5O3",
+      "молекулярная_масса": 395.46,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 14,
+      "исходный_номер": null,
+      "smiles": "CCCCc1nc(C2=NOC(C(=O)Nc3ccc(C#N)c(Cl)c3)C2)cn1C",
+      "брутто_формула": "C19H20ClN5O2",
+      "молекулярная_масса": 385.86,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    },
+    {
+      "номер": 15,
+      "исходный_номер": null,
+      "smiles": "CCc1nc(C2=NOC(C(=O)Nc3ccc(C(F)(F)F)cc3)C2)cn1C",
+      "брутто_формула": "C17H17F3N4O2",
+      "молекулярная_масса": 366.34,
+      "есть_методика_синтеза": true,
+      "результаты": []
+    }
+  ],
+  "формула_маркуша": {
+    "режим_mcs": "топологический (переменные атомы кольца)",
+    "атомов_в_ядре": 20,
+    "ядро_smiles": "Cn1cnc(C2=NOC(C(=O)Nc3ccccc3)C2)c1",
+    "формула_cxsmiles": "*C*1*=C(C2=NOC(C(=O)NC3=C(*)C(*)=C(*)C(*)=*3*)C2)*(*)=*1* |$R1;;X1;X2;;;;;;;;;;;R4;;R5;;R6;;R7;X5;R8;;X3;R2;X4;R3$|",
+    "ядро_smarts": "[#6&!R]-&!@[#6,#7]1:&@[#7,#6]:&@[#6](:&@[#6,#7]:&@[#7,#6]:&@1)-&!@[#6]1=&@[#7]-&@[#8]-&@[#6](-&@[#6]-&@1)-&!@[#6&!R](=&!@[#8&!R])-&!@[#7&!R]-&!@[#6]1:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@[#7,#6]:&@1",
+    "переменных_атомов": 5,
+    "r_позиций": 8,
+    "предупреждения": [],
+    "выбранный_вариант": "medium",
+    "варианты": {
+      "narrow": {
+        "название": "Узкий (консервативный)",
+        "покрытие": "15/15",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 15,
+        "отношение_к_примерам": 1.0,
+        "пустых_альтернатив": 0,
+        "всего_альтернатив": 31,
+        "доля_пустых_процент": 0.0,
+        "химическая_валидность_процент": 100.0,
+        "комбинаций_проверено": 15,
+        "полный_перебор": true,
+        "перечень_пустых": [],
+        "определения": [
+          "X1 is C or N;",
+          "X2 is CH or N;",
+          "X3 is C or N, optionally bearing R2;",
+          "X4 is C or N, optionally bearing R3;",
+          "X5 is C or N, optionally bearing R8;",
+          "R1 is absent, methyl or n-propyl;",
+          "R2 is absent or chloro;",
+          "R3 is absent, methyl or ethyl;",
+          "R4 is absent or methyl;",
+          "R5 is absent or chloro;",
+          "R6 is absent, methyl, methoxy, chloro, substituent (5 heavy atoms), cyano, substituent (4 heavy atoms) or trifluoromethyl;",
+          "R7 is absent, trifluoromethyl, methyl, cyano or chloro;",
+          "R8 is absent, methyl, chloro or trifluoromethyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      },
+      "medium": {
+        "название": "Средний (сбалансированный)",
+        "покрытие": "15/15",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 5420800,
+        "отношение_к_примерам": 361386.7,
+        "пустых_альтернатив": 16,
+        "всего_альтернатив": 53,
+        "доля_пустых_процент": 30.19,
+        "химическая_валидность_процент": 52.76,
+        "комбинаций_проверено": 254,
+        "полный_перебор": false,
+        "перечень_пустых": [
+          "R1 = ethyl",
+          "R1 = isopropyl",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = tert-butyl",
+          "R3 = n-propyl",
+          "R3 = isopropyl",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = tert-butyl",
+          "R6 = ethoxy",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)"
+        ],
+        "определения": [
+          "X1 is C or N;",
+          "X2 is CH or N;",
+          "X3 is C or N, optionally bearing R2;",
+          "X4 is C or N, optionally bearing R3;",
+          "X5 is C or N, optionally bearing R8;",
+          "R1 is absent or C1-C4 alkyl;",
+          "R2 is absent or chloro;",
+          "R3 is absent or C1-C4 alkyl;",
+          "R4 is absent or methyl;",
+          "R5 is absent or chloro;",
+          "R6 is absent, methyl, C1-C4 alkoxy, chloro, substituent (5 heavy atoms), cyano or trifluoromethyl;",
+          "R7 is absent, trifluoromethyl, methyl, cyano or chloro;",
+          "R8 is absent, methyl, chloro or trifluoromethyl;",
+          "provided that when X5 is N, R8 is not methyl; and when X5 is N, R8 is not chloro; and when X5 is N, R8 is not trifluoromethyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      },
+      "broad": {
+        "название": "Широкий (агрессивный)",
+        "покрытие": "15/15",
+        "покрытие_процент": 100.0,
+        "размер_пространства": 47617113600,
+        "отношение_к_примерам": 3174474240.0,
+        "пустых_альтернатив": 98,
+        "всего_альтернатив": 147,
+        "доля_пустых_процент": 66.67,
+        "химическая_валидность_процент": 48.77,
+        "комбинаций_проверено": 203,
+        "полный_перебор": false,
+        "перечень_пустых": [
+          "R1 = ethyl",
+          "R1 = isopropyl",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = substituent (4 heavy atoms)",
+          "R1 = tert-butyl",
+          "R1 = substituent (5 heavy atoms)",
+          "R1 = substituent (6 heavy atoms)",
+          "R1 = substituent (5 heavy atoms)",
+          "R1 = substituent (5 heavy atoms)",
+          "R2 = fluoro",
+          "R2 = bromo",
+          "R2 = substituent (1 heavy atoms)",
+          "R3 = n-propyl",
+          "R3 = isopropyl",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = substituent (4 heavy atoms)",
+          "R3 = tert-butyl",
+          "R3 = substituent (5 heavy atoms)",
+          "R3 = substituent (6 heavy atoms)",
+          "R3 = substituent (5 heavy atoms)",
+          "R3 = substituent (5 heavy atoms)",
+          "R4 = ethyl",
+          "R4 = n-propyl",
+          "R4 = isopropyl",
+          "R4 = substituent (4 heavy atoms)",
+          "R4 = substituent (4 heavy atoms)",
+          "R4 = substituent (4 heavy atoms)",
+          "R4 = tert-butyl",
+          "R4 = substituent (5 heavy atoms)",
+          "R4 = substituent (6 heavy atoms)",
+          "R4 = substituent (5 heavy atoms)",
+          "R4 = substituent (5 heavy atoms)",
+          "R5 = fluoro",
+          "R5 = bromo",
+          "R5 = substituent (1 heavy atoms)",
+          "R6 = ethyl",
+          "R6 = n-propyl",
+          "R6 = isopropyl",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = tert-butyl",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = substituent (6 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = ethoxy",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R6 = fluoro",
+          "R6 = bromo",
+          "R6 = substituent (1 heavy atoms)",
+          "R6 = difluoromethyl",
+          "R6 = substituent (2 heavy atoms)",
+          "R6 = substituent (4 heavy atoms)",
+          "R6 = substituent (2 heavy atoms)",
+          "R6 = substituent (5 heavy atoms)",
+          "R7 = difluoromethyl",
+          "R7 = substituent (2 heavy atoms)",
+          "R7 = substituent (4 heavy atoms)",
+          "R7 = substituent (2 heavy atoms)",
+          "R7 = substituent (5 heavy atoms)",
+          "R7 = ethyl",
+          "R7 = n-propyl",
+          "R7 = isopropyl",
+          "R7 = substituent (4 heavy atoms)",
+          "R7 = substituent (4 heavy atoms)",
+          "R7 = substituent (4 heavy atoms)",
+          "R7 = tert-butyl",
+          "R7 = substituent (5 heavy atoms)",
+          "R7 = substituent (6 heavy atoms)",
+          "R7 = substituent (5 heavy atoms)",
+          "R7 = substituent (5 heavy atoms)",
+          "R7 = fluoro",
+          "R7 = bromo",
+          "R7 = substituent (1 heavy atoms)",
+          "R8 = ethyl",
+          "R8 = n-propyl",
+          "R8 = isopropyl",
+          "R8 = substituent (4 heavy atoms)",
+          "R8 = substituent (4 heavy atoms)",
+          "R8 = substituent (4 heavy atoms)",
+          "R8 = tert-butyl",
+          "R8 = substituent (5 heavy atoms)",
+          "R8 = substituent (6 heavy atoms)",
+          "R8 = substituent (5 heavy atoms)",
+          "R8 = substituent (5 heavy atoms)",
+          "R8 = fluoro",
+          "R8 = bromo",
+          "R8 = substituent (1 heavy atoms)",
+          "R8 = difluoromethyl",
+          "R8 = substituent (2 heavy atoms)",
+          "R8 = substituent (4 heavy atoms)",
+          "R8 = substituent (2 heavy atoms)",
+          "R8 = substituent (5 heavy atoms)"
+        ],
+        "определения": [
+          "X1 is C or N;",
+          "X2 is CH or N;",
+          "X3 is C or N, optionally bearing R2;",
+          "X4 is C or N, optionally bearing R3;",
+          "X5 is C or N, optionally bearing R8;",
+          "R1 is absent or C1-C6 alkyl;",
+          "R2 is absent or halogen;",
+          "R3 is absent or C1-C6 alkyl;",
+          "R4 is absent or C1-C6 alkyl;",
+          "R5 is absent or halogen;",
+          "R6 is absent, C1-C6 alkyl, C1-C4 alkoxy, halogen, substituent (5 heavy atoms), cyano or C1-C2 haloalkyl;",
+          "R7 is absent, C1-C2 haloalkyl, C1-C6 alkyl, cyano or halogen;",
+          "R8 is absent, C1-C6 alkyl, halogen or C1-C2 haloalkyl;",
+          "provided that when X5 is N, R8 is not methyl; and when X5 is N, R8 is not ethyl; and when X5 is N, R8 is not n-propyl; and when X5 is N, R8 is not isopropyl; and when X5 is N, R8 is not substituent (4 heavy atoms); and when X5 is N, R8 is not substituent (4 heavy atoms); and when X5 is N, R8 is not substituent (4 heavy atoms); and when X5 is N, R8 is not tert-butyl; and when X5 is N, R8 is not substituent (5 heavy atoms); and when X5 is N, R8 is not substituent (6 heavy atoms); and when X5 is N, R8 is not substituent (5 heavy atoms); and when X5 is N, R8 is not substituent (5 heavy atoms); and when X5 is N, R8 is not methyl; and when X5 is N, R8 is not fluoro; and when X5 is N, R8 is not chloro; and when X5 is N, R8 is not bromo; and when X5 is N, R8 is not substituent (1 heavy atoms); and when X5 is N, R8 is not chloro; and when X5 is N, R8 is not trifluoromethyl; and when X5 is N, R8 is not difluoromethyl; and when X5 is N, R8 is not substituent (2 heavy atoms); and when X5 is N, R8 is not substituent (4 heavy atoms); and when X5 is N, R8 is not substituent (2 heavy atoms); and when X5 is N, R8 is not substituent (5 heavy atoms); and when X5 is N, R8 is not trifluoromethyl;",
+          "and provided that the variables are in each case selected so as to give a chemically stable structure satisfying normal rules of valence"
+        ]
+      }
+    }
+  },
+  "валидация": {
+    "итог": "проверок: 14; ошибок: 0; предупреждений: 5; замечаний: 0",
+    "проверок": 14,
+    "ошибок": 0,
+    "предупреждений": 5,
+    "статистика": {
+      "соединений": 15,
+      "с методикой синтеза": 15,
+      "с биологическими данными": 0,
+      "протоколов испытаний": 2,
+      "общих промежуточных стадий": 0
+    },
+    "находки": [
+      {
+        "уровень": "warning",
+        "код": "SYNTHESIS_WITHOUT_ACTIVITY",
+        "сообщение": "Соединения 1-15 синтезированы, но результатов испытаний нет.",
+        "подсказка": ""
+      },
+      {
+        "уровень": "warning",
+        "код": "ORPHAN_PROTOCOL",
+        "сообщение": "Протокол «AUC» описан, но ни одного результата по нему нет.",
+        "подсказка": "В RU 2704967 такие протоколы без результатов — отмеченный дефект."
+      },
+      {
+        "уровень": "warning",
+        "код": "ORPHAN_PROTOCOL",
+        "сообщение": "Протокол «cellular» описан, но ни одного результата по нему нет.",
+        "подсказка": "В RU 2704967 такие протоколы без результатов — отмеченный дефект."
+      },
+      {
+        "уровень": "warning",
+        "код": "MARKUSH_UNSUPPORTED_ALTERNATIVES",
+        "сообщение": "В варианте «Средний (сбалансированный)» не подтверждены примерами 16 из 53 альтернатив (30.19%): R1 = ethyl, R1 = isopropyl, R1 = substituent (4 heavy atoms), R1 = substituent (4 heavy atoms), R1 = substituent (4 heavy atoms), R1 = tert-butyl и др..",
+        "подсказка": "По п. 53 Правил и обзору ФИПС 2024 на каждую альтернативу нужен пример осуществления либо теоретическое обоснование со ссылкой на уровень техники."
+      },
+      {
+        "уровень": "warning",
+        "код": "MARKUSH_SPACE_TO_EXAMPLES",
+        "сообщение": "Размер химического пространства превышает число примеров в 361387 раз (5,420,800 комбинаций против 15 примеров).",
+        "подсказка": "Числового порога в правилах нет, но при таком разрыве возникает риск недостаточной обоснованности по п. 53 Правил — объём притязаний заметно шире подтверждённого примерами."
+      }
+    ]
+  },
+  "качество_перевода": {},
+  "пометки": [],
+  "замечания_к_формуле_изобретения": [],
+  "формула_изобретения": [
+    {
+      "номер": 1,
+      "независимый": true,
+      "объект": "compound",
+      "текст": "Соединение общей формулы (I) или его фармацевтически приемлемая соль либо сольват, где: X1 представляет собой C или N; X2 представляет собой CH или N; X3 представляет собой C или N и может нести R2; X4 представляет собой C или N и может нести R3; X5 представляет собой C или N и может нести R8; R1 отсутствует или представляет собой C1-C4-алкил; R2 отсутствует или представляет собой хлор; R3 отсутствует или представляет собой C1-C4-алкил; R4 отсутствует или представляет собой метил; R5 отсутствует или представляет собой хлор; R6 отсутствует или представляет собой метил, C1-C4-алкокси, хлор, заместитель (5 тяжёлых атомов), циано или трифторметил; R7 отсутствует или представляет собой трифторметил, метил, циано или хлор; R8 отсутствует или представляет собой метил, хлор или трифторметил; при условии, что если X5 представляет собой N, то R8 не является methyl; и если X5 представляет собой N, то R8 не является chloro; и если X5 представляет собой N, то R8 не является trifluoromethyl; и при условии, что значения переменных в каждом случае выбираются так, чтобы структура была химически устойчивой и отвечала обычным правилам валентности."
+    },
+    {
+      "номер": 2,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "Соединение по п. 1 или его фармацевтически приемлемая соль, где R1 представляет собой C1-C4-алкил."
+    },
+    {
+      "номер": 3,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "Соединение по п. 1 или его фармацевтически приемлемая соль, где R2 представляет собой хлор."
+    },
+    {
+      "номер": 4,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "Соединение по п. 1 или его фармацевтически приемлемая соль, где R3 представляет собой C1-C4-алкил."
+    },
+    {
+      "номер": 5,
+      "независимый": false,
+      "объект": "compound",
+      "текст": "Соединение по п. 1 или его фармацевтически приемлемая соль, где соединение представляет собой любое из соединений 1–15, приведённых в таблице 1."
+    },
+    {
+      "номер": 6,
+      "независимый": false,
+      "объект": "composition",
+      "текст": "Фармацевтическая композиция, содержащая соединение по любому из предшествующих пунктов или его фармацевтически приемлемую соль либо сольват и фармацевтически приемлемый носитель или вспомогательное вещество."
+    },
+    {
+      "номер": 7,
+      "независимый": false,
+      "объект": "use",
+      "текст": "Соединение по п. 1 или его фармацевтически приемлемая соль либо сольват для применения в лечении артрита."
+    },
+    {
+      "номер": 8,
+      "независимый": false,
+      "объект": "use",
+      "текст": "Способ лечения артрита, включающий введение нуждающемуся в этом субъекту терапевтически эффективного количества соединения по п. 1 или его фармацевтически приемлемой соли либо сольвата."
+    }
+  ]
+}

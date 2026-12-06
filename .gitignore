@@ -1,23 +1,6 @@
-# Виртуальное окружение: создаётся через `bash setup.sh`, в репозиторий не входит
 .venv/
-venv/
-
-# Результаты прогонов
 output/
-*.docx
-!benchmarks/**/*.docx
-
-# Python
+sessions/
 __pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-
-# macOS
+*.pyc
 .DS_Store
-._*
-
-# Редакторы
-.idea/
-.vscode/
-*.swp

@@ -240,6 +240,26 @@ def write_outputs(
     prefix = Path(out_prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
 
+    # Сходство источников считается до экспорта: таблица печатается в приложении.
+    similarity = _similarity_dict(result)
+    result.draft.similarity_rows = [
+        [
+            f["файл"],
+            f"{f['сходство_с_заявкой']:.3f}",
+            f["ближайший_раздел"] or "—",
+            f"{f['сходство_с_разделом']:.3f}",
+            ", ".join(f["общие_термины"][:6]),
+        ]
+        for f in similarity.get("файлы", [])
+    ]
+
+    # Машинные записи структур нужны поверенному для сверки, но в тело
+    # заявки не входят: они печатаются в приложении.
+    result.draft.smiles_rows = [
+        [str(c.number), c.smiles or "", c.formula or "", f"{c.mol_weight:.2f}" if c.mol_weight else ""]
+        for c in result.dataset.compounds
+    ]
+
     docx_path = export_docx(
         result.draft,
         prefix.with_suffix(".docx"),
@@ -302,6 +322,25 @@ def _polish_draft(draft: PatentDraft, provider: str = "auto", model: Optional[st
             if not stats["причина"]:
                 stats["причина"] = result.reason
     return stats
+
+
+def _similarity_dict(result: PipelineResult) -> Dict:
+    """TF-IDF: какая часть каждого исходного файла дошла до текста заявки."""
+    from patentforge.core.provenance import (
+        compare_sources_to_patent,
+        section_texts,
+        source_texts,
+    )
+
+    files = (
+        result.inputs.sdf
+        + result.inputs.tables
+        + result.inputs.synthesis
+        + result.inputs.bio
+        + result.inputs.analytics
+        + result.inputs.unclassified
+    )
+    return compare_sources_to_patent(source_texts(files), section_texts(result.draft))
 
 
 def _report_dict(result: PipelineResult) -> Dict:
@@ -377,6 +416,7 @@ def _report_dict(result: PipelineResult) -> Dict:
             ],
         },
         "качество_перевода": result.draft.translation_stats,
+        "сходство_источников_с_заявкой": _similarity_dict(result),
         "пометки": result.draft.notes,
         "замечания_к_формуле_изобретения": result.claim_problems,
         "формула_изобретения": [

@@ -43,7 +43,16 @@ _NO_KEKULIZE = "_pf_variable_bonds"
 
 
 def _is_generic(mol: Chem.Mol) -> bool:
-    return any(a.GetAtomicNum() == 0 and a.HasProp("atomLabel") for a in mol.GetAtoms())
+    """Есть ли переменный атом X внутри кольца — тогда связи кольца пунктирные.
+
+    Метки точек присоединения (*, **) и вершины Y/R вне колец к этому не
+    относятся: рисунок альтернативы кольца — конкретная структура, и пунктир
+    «одинарная или двойная» на ней был бы неверен.
+    """
+    return any(
+        a.GetAtomicNum() == 0 and a.HasProp("atomLabel") and a.IsInRing()
+        for a in mol.GetAtoms()
+    )
 
 
 def _generic_formula(smiles: str) -> Optional[Chem.Mol]:

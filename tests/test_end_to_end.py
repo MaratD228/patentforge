@@ -74,17 +74,23 @@ class TestEndToEnd(unittest.TestCase):
         # Каркасная вариация описана переменным кольцом в самой формуле (I),
         # а не отдельным независимым пунктом: лидеры 10 и 11 остаются в п. 1.
         variation = self.result.markush.ring_variations[0]
-        named = {describe_ring(frag): comps for frag, comps in variation.alternatives.items()}
+        named = {variation.name(frag): comps for frag, comps in variation.alternatives.items()}
         self.assertIn("cubane-1,4-diyl", named)
         self.assertEqual(sorted(named["cubane-1,4-diyl"]), [10, 11, 15])
         definitions = " ".join(
             self.result.markush.variants["medium"].definition_lines_en()
         )
-        self.assertIn(f"{variation.label} is", definitions)
-        self.assertIn("cubane-1,4-diyl", definitions)
+        # Альтернативы кольца определяются рисунками с метками (Y1-a), (Y1-b)…:
+        # кольцо с заместителями названием не описать, а определение обязано
+        # быть однозначным.
+        self.assertIn(f"{variation.label} is a group of formula", definitions)
+        tag = variation.tag(
+            next(f for f, c in variation.alternatives.items() if sorted(c) == [10, 11, 15])
+        )
+        self.assertIn(tag, definitions)
         # И отдельный зависимый пункт сужает формулу именно до этой альтернативы.
         texts = " ".join(c.text for c in self.result.draft.claims)
-        self.assertIn(f"{variation.label} is cubane-1,4-diyl", texts)
+        self.assertIn(f"{variation.label} is the group of formula ({tag})", texts)
 
     def test_compound_numbers_are_collapsed_into_ranges(self) -> None:
         # «compounds 1, 2, 3, ... 12» в пункте нечитаемо; подряд идущие номера
@@ -140,12 +146,17 @@ class TestEndToEnd(unittest.TestCase):
 
         mol = _prepare(self.result.markush.formula_smiles)
         ri = mol.GetRingInfo()
+        # Пунктир «одинарная или двойная» ставится только там, где в кольце
+        # стоит переменный атом X. Кольцо, целиком перешедшее в переменную Y,
+        # из формулы (I) исчезает, а неизменные кольца рисуются как есть.
         for atoms, bonds in zip(ri.AtomRings(), ri.BondRings()):
             variable = any(mol.GetAtomWithIdx(i).GetAtomicNum() == 0 for i in atoms)
-            dashed = all(
-                mol.GetBondWithIdx(b).GetBondType() == Chem.BondType.AROMATIC for b in bonds
+            if not variable:
+                continue
+            self.assertTrue(
+                all(mol.GetBondWithIdx(b).GetBondType() == Chem.BondType.AROMATIC for b in bonds),
+                atoms,
             )
-            self.assertEqual(variable, dashed, atoms)
 
     def test_r3_isopropyl_is_described_as_gem_substitution(self) -> None:
         # У 11, 14 и 15 на месте метила пиразола — изопропил/этил: до двух R3 на атоме.
@@ -185,12 +196,28 @@ class TestEndToEnd(unittest.TestCase):
         # осуществления и ещё раз формула (I) внутри пункта 1 формулы.
         worked = [c for c in self.result.dataset.compounds if c.has_synthesis or c.has_any_activity]
         in_claims = sum(len(c.structures) for c in self.result.draft.claims)
-        self.assertEqual(len(doc.inline_shapes), 2 + len(worked) + in_claims)
+        # Помимо формулы (I) в описании и в пункте 1 печатаются рисунки
+        # альтернатив переменных колец: определение «Y1 — группа формулы
+        # (Y1-a)…» без рисунка нечитаемо.
+        in_summary = sum(
+            1 for b in self.result.draft.section("summary").blocks if b.kind == "structure"
+        )
+        # Плюс структура каждого соединения в таблице 1: в патенте соединение
+        # задаётся изображением, а не строкой SMILES (эталонный WO 2023/083285,
+        # таблица 1 — «Compound | Structure»).
+        in_table = len(self.result.dataset.compounds)
+        self.assertEqual(
+            len(doc.inline_shapes), 1 + in_summary + in_table + len(worked) + in_claims
+        )
 
     def test_lead_claim_carries_structures(self) -> None:
         # Короткий перечень лидеров читается без обращения к описанию:
         # структуры печатаются прямо в пункте.
-        with_structures = [c for c in self.result.draft.claims if c.structures]
+        # У пункта 1 свои рисунки — формула (I) и альтернативы колец;
+        # проверяется зависимый пункт на лидеров.
+        with_structures = [
+            c for c in self.result.draft.claims if c.structures and not c.independent
+        ]
         self.assertEqual(len(with_structures), 1)
         self.assertTrue(2 <= len(with_structures[0].structures) <= 3)
 

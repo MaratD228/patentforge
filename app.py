@@ -19,6 +19,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
+from patentforge.core.output_metrics import document_rows, variant_rows
 from patentforge.core.activity import CategoryScale  # noqa: E402
 from patentforge.export.docx_exporter import DocxOptions  # noqa: E402
 from patentforge.export.markdown_exporter import export_markdown  # noqa: E402
@@ -148,6 +149,9 @@ if run:
                 "описываются определениями переменных и заявлены отдельным "
                 "зависимым пунктом."
             )
+        st.subheader("Показатели выбранной формулы")
+        for label, value, note in variant_rows(m.variants[result.selected_variant]):
+            st.write(f"**{label} — {value}.** {note}")
         st.subheader("Сравнение вариантов")
         st.dataframe(
             {
@@ -225,6 +229,9 @@ if run:
             workdir / "draft",
             docx_options=DocxOptions(include_appendix=appendix),
         )
+        st.subheader("Показатели собранной заявки")
+        for label, value, note in document_rows(result, outputs["docx"]):
+            st.write(f"**{label} — {value}.** {note}")
         col1, col2, col3 = st.columns(3)
         with col1:
             st.download_button(

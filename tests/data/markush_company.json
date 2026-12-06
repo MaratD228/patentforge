@@ -1,0 +1,17 @@
+[
+ "COc1ncnc(C2CC2)c1-c1cc2c(cn1)cnn2Cc1ccc(-n2nc(C(F)(F)F)cc2C)cc1",
+ "COc1ncnc(C2CC2)c1-c1cn2c(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)ncc2cn1",
+ "COc1ncnc(C2CC2)c1-c1cnc2cnn(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)c2n1",
+ "COc1ncnc(C2CC2)c1-c1cc2c(cnn2Cc2ccc(-n3nc(C(F)(F)F)cc3C)cc2)nn1",
+ "COc1ncnc(C2CC2)c1-c1cn2c(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)nnc2cn1",
+ "COc1ncnc(C2CC2)c1-c1cnc2cnc(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)n2c1",
+ "COc1ncnc(C2CC2)c1-c1ncc2c(=O)n(C)n(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)c2n1",
+ "COc1ncnc(C2CC2)c1-c1ncc2oc(=O)n(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)c2n1",
+ "COc1ncnc(C2CC2)c1-c1ncc2[nH]c(=S)n(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)c2n1",
+ "COc1ncnc(C2CC2)c1-c1ncc2cnn(CC34C5C6C3C3C4C5C63n3nc(C(F)(F)F)cc3C)c2n1",
+ "COc1ncnc(C2CC2)c1-c1ncc2cnn(CC34C5C6C3C3C4C5C63c3nc(C(F)(F)F)cn3C(C)C)c2n1",
+ "COc1ncnc(C2CC2)c1-c1cc2c(cn1)cnn2Cc1ccc(-n2nc(C(F)(F)F)cc2C)nc1",
+ "COc1ncnc(C2CC2)c1-c1ncc2cnc(Cc3ccc(-n4nc(C(F)(F)F)cc4C)cc3)n2n1",
+ "COc1ncnc(C2CC2)c1-c1ncc2cnc(Cc3ccc(-c4nc(C(F)(F)F)cn4C(C)C)cc3)n2n1",
+ "CCn1cc(C(F)(F)F)nc1C12C3C4C1C1C2C3C41Cn1ncc2cnc(-c3c(OC)ncnc3C3CC3)nc21"
+]

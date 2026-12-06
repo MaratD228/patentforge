@@ -1,0 +1,18 @@
+{
+  "links": [
+    {
+      "label": "1",
+      "inchikey": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "synthesis": true
+    }
+  ],
+  "facts": [
+    {
+      "inchikey": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+      "assay": "Название испытания из таблицы",
+      "kind": "IC50",
+      "value": "0,0187",
+      "unit": "µM"
+    }
+  ]
+}

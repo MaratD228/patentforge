@@ -14,6 +14,11 @@ class TableBlock:
     headers: List[str]
     rows: List[List[str]]
     note: str = ""
+    # Номер колонки, в которой лежит SMILES и которую экспорт рисует
+    # структурой. В патенте соединение задаётся изображением структуры,
+    # а не машинной строкой: в эталонном WO 2023/083285 таблица 1 —
+    # это «Compound | Structure».
+    structure_column: Optional[int] = None
 
 
 @dataclass
@@ -91,6 +96,8 @@ class PatentDraft:
     sections: List[Section] = field(default_factory=list)
     claims: List[ClaimItem] = field(default_factory=list)
     markush_report_rows: List[List[str]] = field(default_factory=list)
+    similarity_rows: List[List[str]] = field(default_factory=list)
+    smiles_rows: List[List[str]] = field(default_factory=list)
     renumbering_rows: List[List[str]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
     translation_stats: dict = field(default_factory=dict)

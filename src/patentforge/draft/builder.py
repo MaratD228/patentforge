@@ -7,9 +7,11 @@
 
 from __future__ import annotations
 
+from rdkit import Chem
+
 import re
 
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from patentforge.core.activity import CategoryScale
 from patentforge.core.markush import MarkushModel, MarkushVariant, _ring_options
@@ -397,6 +399,33 @@ def _formula_definitions(variant: MarkushVariant, lang: str) -> List[str]:
     return variant.definition_lines_en() if lang == "en" else variant.definition_lines_ru()
 
 
+def _definition_structures(
+    variant: MarkushVariant, markush: MarkushModel, lang: str
+) -> List[Tuple[str, str]]:
+    """Рисунки, на которые ссылаются определения: альтернативы колец Y и группы S.
+
+    Определение «Y2 is a group of formula (Y2-a) … (Y2-k)» без рисунков
+    неполно, поэтому рисунки идут и в описание, и в пункт 1.
+    """
+    out: List[Tuple[str, str]] = []
+    for rv in variant.ring_variations:
+        out.extend(rv.structures(lang))
+    text = " ".join(_formula_definitions(variant, lang))
+    by_label = {label: frag for frag, label in (markush.drawn_groups or {}).items()}
+    for label in sorted(set(re.findall(r"\((S\d+)\)", text)), key=lambda x: int(x[1:])):
+        frag = by_label.get(label)
+        if not frag:
+            continue
+        mol = Chem.MolFromSmiles(frag)
+        if mol is None:
+            continue
+        for atom in mol.GetAtoms():
+            if atom.GetAtomicNum() == 0:
+                atom.SetProp("atomLabel", "*")
+        out.append((f"({label})", Chem.MolToCXSmiles(mol)))
+    return out
+
+
 def _build_summary(
     draft, titles, dataset: Dataset, markush: MarkushModel, variant: MarkushVariant,
     scale: CategoryScale, assay_id: Optional[str], target: str, indication: str,
@@ -413,6 +442,8 @@ def _build_summary(
         s.structure(markush.formula_smiles or markush.core_smiles, "Formula (I)")
         s.para("wherein:", numbered=False)
         s.bullets(_formula_definitions(variant, lang))
+        for caption, smiles in _definition_structures(variant, markush, lang):
+            s.structure(smiles, caption)
         s.para(
             (f"The compounds of Formula (I) inhibit {target}. " if target else "")
             + f"A total of {n} compounds falling "
@@ -447,6 +478,8 @@ def _build_summary(
         s.structure(markush.formula_smiles or markush.core_smiles, "Формула (I)")
         s.para("где:", numbered=False)
         s.bullets(_formula_definitions(variant, lang))
+        for caption, smiles in _definition_structures(variant, markush, lang):
+            s.structure(smiles, caption)
         s.para(
             (f"Соединения формулы (I) ингибируют {target}. " if target else "")
             + f"В настоящем описании приведено {n} "
@@ -821,10 +854,14 @@ def _compound_table(s, dataset: Dataset, lang: str) -> None:
     «Exemplary compounds of Formula (I)» оставался пустым, а сама таблица
     оказывалась после раздела о применении.
     """
+    # SMILES — машинная запись, в теле заявки ей не место: в эталонном
+    # WO 2023/083285 таблица 1 состоит из колонок «Compound | Structure»,
+    # то есть соединение задаётся изображением структуры. Строка SMILES
+    # вынесена в приложение для патентного поверенного.
     headers = (
-        ["No.", "SMILES", "Molecular formula", "MW"]
+        ["No.", "Structure", "Molecular formula", "MW"]
         if lang == "en"
-        else ["№", "SMILES", "Брутто-формула", "М.м."]
+        else ["№", "Структура", "Брутто-формула", "М.м."]
     )
     rows = [
         [str(c.number), c.smiles, _formula_subscripts(c.formula), f"{c.mol_weight:.2f}"]
@@ -835,7 +872,9 @@ def _compound_table(s, dataset: Dataset, lang: str) -> None:
         if lang == "en"
         else "Таблица 1. Соединения формулы (I), приведённые в описании"
     )
-    s.table(TableBlock(caption=caption, headers=headers, rows=rows))
+    s.table(
+        TableBlock(caption=caption, headers=headers, rows=rows, structure_column=1)
+    )
 
 
 def _build_examples(
@@ -1295,7 +1334,12 @@ def _build_claims(
             "Соединение общей формулы (I) или его фармацевтически приемлемая соль либо сольват, "
             "где: " + _close(" ".join(variant.definition_lines_ru()))
         )
-    claims.append(ClaimItem(num, text, independent=True, object_type="compound"))
+    claims.append(
+        ClaimItem(
+            num, text, independent=True, object_type="compound",
+            structures=_definition_structures(variant, markush, lang),
+        )
+    )
     num += 1
 
     # Зависимые пункты — ступенчатое сужение по реально подтверждённым значениям.
@@ -1328,30 +1372,34 @@ def _build_claims(
     # Сужение по переменному кольцу: именно оно отделяет каркасные
     # биоизостеры, среди которых самые активные соединения.
     for rv in variant.ring_variations:
-        options = rv.options()
-        if len(options) < 2:
+        if len(rv.alternatives) < 2:
             continue
         # Сужаем до той альтернативы, которая содержит самое активное
         # соединение: ступенчатое сужение должно охватывать лидеров, а не
-        # отсекать их (Prompt.pdf §4).
+        # отсекать их (Prompt.pdf §4). Раньше названия альтернатив и сами
+        # фрагменты сопоставлялись через zip двух по-разному упорядоченных
+        # списков, и пункт мог назвать не то кольцо.
         best = leads[0].number if leads else None
         ordered = sorted(
-            zip(options, rv.alternatives),
-            key=lambda pair: 0 if best in rv.alternatives[pair[1]] else 1,
+            rv.ordered(), key=lambda frag: 0 if best in rv.alternatives[frag] else 1
         )
-        for option, fragment in ordered:
+        for fragment in ordered:
             comps = sorted(set(rv.alternatives[fragment]))
             if not comps:
                 continue
+            tag = rv.tag(fragment)
+            name = rv.name(fragment, lang)
             if lang == "en":
                 text = (
                     f"The compound of claim 1, or a pharmaceutically acceptable salt thereof, "
-                    f"wherein {rv.label} is {option}."
+                    f"wherein {rv.label} is the group of formula ({tag})"
+                    + (f", {name}" if name else "") + "."
                 )
             else:
                 text = (
                     f"Соединение по п. 1 или его фармацевтически приемлемая соль, где "
-                    f"{rv.label} представляет собой {option}."
+                    f"{rv.label} представляет собой группу формулы ({tag})"
+                    + (f", {name}" if name else "") + "."
                 )
             claims.append(
                 ClaimItem(num, text, depends_on=[1], independent=False, object_type="compound")

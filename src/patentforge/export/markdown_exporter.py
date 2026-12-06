@@ -31,8 +31,13 @@ def export_markdown(draft: PatentDraft) -> str:
             elif block.kind == "table" and block.table:
                 t = block.table
                 out += [f"**{t.caption}**", ""]
-                out += ["| " + " | ".join(t.headers) + " |"]
-                out += ["|" + "|".join(["---"] * len(t.headers)) + "|"]
+                # В Markdown картинок нет, поэтому колонка структур
+                # печатается строкой SMILES с честной подписью.
+                headers = list(t.headers)
+                if t.structure_column is not None and t.structure_column < len(headers):
+                    headers[t.structure_column] += " (SMILES)"
+                out += ["| " + " | ".join(headers) + " |"]
+                out += ["|" + "|".join(["---"] * len(headers)) + "|"]
                 for row in t.rows:
                     out += ["| " + " | ".join(row) + " |"]
                 out += [""]

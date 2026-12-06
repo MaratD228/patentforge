@@ -21,13 +21,16 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import rdFMCS
+from rdkit.Chem import rdCIPLabeler, rdFMCS
 
 from patentforge.core.substituents import (
+    DRAWN_GROUPS,
     SubstituentClass,
     canonical_fragment,
     describe_fragment,
     generalize,
+    register_stereo,
+    reset_registries,
 )
 from patentforge.models import Compound
 
@@ -194,7 +197,7 @@ class MarkushVariant:
         """Текстовые определения переменных для раздела DETAILED DESCRIPTION."""
         lines: List[str] = []
         for rv in self.ring_variations:
-            lines.append(f"{rv.label} is {_join_or(rv.options())};")
+            lines.append(rv.definition("en"))
         for rp in self.ring_positions:
             opts = _ring_options(rp)
             tail = f", optionally bearing {rp.bears}" if rp.bears else ""
@@ -211,10 +214,11 @@ class MarkushVariant:
             if sp.optional:
                 names = ["absent"] + names
             lines.append(f"{sp.label} is {_join_or(names)};")
-        if self.provisos:
-            lines.append(
-                "provided that " + "; and ".join(p.text_en() for p in self.provisos) + ";"
-            )
+        grouped = _group_provisos(self, "en")
+        if grouped:
+            lines.append("provided that " + "; and ".join(grouped) + ";")
+        if self.enumerated_only:
+            lines.append(_enumeration_clause(self, "en"))
         # Стандартная оговорка о валентности: формула читается так, что
         # переменные выбираются до химически устойчивой структуры.
         lines.append(
@@ -226,9 +230,7 @@ class MarkushVariant:
     def definition_lines_ru(self) -> List[str]:
         lines: List[str] = []
         for rv in self.ring_variations:
-            lines.append(
-                f"{rv.label} представляет собой {_join_or_ru(rv.options('ru'))};"
-            )
+            lines.append(rv.definition("ru"))
         for rp in self.ring_positions:
             opts = _ring_options(rp)
             tail = f" и может нести {rp.bears}" if rp.bears else ""
@@ -248,15 +250,74 @@ class MarkushVariant:
                 lines.append(f"{sp.label} отсутствует или представляет собой {_join_or_ru(names)};")
             else:
                 lines.append(f"{sp.label} представляет собой {_join_or_ru(names)};")
-        if self.provisos:
-            lines.append(
-                "при условии, что " + "; и ".join(p.text_ru() for p in self.provisos) + ";"
-            )
+        grouped = _group_provisos(self, "ru")
+        if grouped:
+            lines.append("при условии, что " + "; и ".join(grouped) + ";")
+        if self.enumerated_only:
+            lines.append(_enumeration_clause(self, "ru"))
         lines.append(
             "и при условии, что значения переменных в каждом случае выбираются так, чтобы "
             "структура была химически устойчивой и отвечала обычным правилам валентности"
         )
         return lines
+
+
+def _group_provisos(variant: "MarkushVariant", lang: str) -> List[str]:
+    """Оговорки, сгруппированные по паре «значение X — позиция R».
+
+    Если при данном значении X несовместимы все варианты заместителя, это
+    записывается одной оговоркой «R отсутствует», а не перечнем на десятки
+    строк («R6 не метил; R6 не этил; …» — 51 оговорка на RU 2704967).
+    """
+    groups: Dict[Tuple[str, str, str], List[str]] = {}
+    for p in variant.provisos:
+        groups.setdefault((p.ring_label, p.ring_value, p.sub_label), []).append(p.sub_option)
+    out: List[str] = []
+    for (xl, xv, sl), banned in groups.items():
+        sp = next((x for x in variant.substituent_positions if x.label == sl), None)
+        present = [
+            describe_fragment_choice(c) for c in (sp.choices if sp else []) if c and c != ("[*][H]",)
+        ]
+        everything = sp is not None and set(present) <= set(banned)
+        if lang == "ru":
+            if everything:
+                out.append(f"если {xl} представляет собой {xv}, то {sl} отсутствует")
+            else:
+                names = [_ru_option(b) for b in banned]
+                out.append(f"если {xl} представляет собой {xv}, то {sl} не является {_join_or_ru(names)}")
+        else:
+            if everything:
+                out.append(f"when {xl} is {xv}, {sl} is absent")
+            else:
+                out.append(f"when {xl} is {xv}, {sl} is not {_join_or(banned)}")
+    return out
+
+
+def _ru_option(text_en: str) -> str:
+    from patentforge.core.substituents import _NAMES_RU
+
+    return _NAMES_RU.get(text_en, text_en)
+
+
+def _enumeration_clause(variant: "MarkushVariant", lang: str) -> str:
+    """Оговорка узкого варианта: допускаются только сочетания из примеров."""
+    labels = (
+        [rv.label for rv in variant.ring_variations]
+        + [rp.label for rp in variant.ring_positions]
+        + [sp.label for sp in variant.substituent_positions]
+    )
+    if len(labels) < 2:
+        return ""
+    listed = ", ".join(labels)
+    if lang == "ru":
+        return (
+            f"при этом сочетание значений {listed} совпадает с сочетанием в одном из "
+            "соединений, приведённых в таблице 1;"
+        )
+    return (
+        f"wherein the combination of {listed} is one of the combinations present in the "
+        "compounds listed in Table 1;"
+    )
 
 
 @dataclass
@@ -282,6 +343,8 @@ class MarkushModel:
     scaffold_compounds: List[int] = field(default_factory=list)
     # Переменные кольца и линкеры (каркасные вариации, биоизостеры).
     ring_variations: List[RingVariation] = field(default_factory=list)
+    # Группы без систематического названия: фрагмент -> метка рисунка «S1».
+    drawn_groups: Dict[str, str] = field(default_factory=dict)
 
 
 # Известные каркасные биоизостеры: название по фрагменту с точками присоединения.
@@ -434,48 +497,147 @@ def describe_ring(fragment: str) -> str:
 
 @dataclass
 class RingVariation:
-    """Кольцо или линкер, заменяемый целиком (каркасная вариация, биоизостер).
+    """Кольцевая система, заменяемая целиком: «Y1 — группа формулы (Y1-a)…».
 
-    R-группами такая замена не описывается: меняется сам каркас. Поэтому она
-    выносится в отдельную переменную формулы — «Y1 is 1,4-phenylene or
-    cubane-1,4-diyl». Без неё соединения с мостиковым каркасом выпадают из
-    независимого пункта (Prompt.pdf §2).
+    Два источника таких переменных.
+
+    1. Каркасная вариация (reason="bridge"): у части соединений на месте
+       кольца стоит другой каркас — кубан вместо фенилена. R-группами это не
+       описывается.
+    2. Переменные атомы кольца, которые нельзя записать поатомно
+       (reason="ring_atoms"). Раньше каждый такой атом становился независимой
+       переменной X («X5 is C, N or O»), и их произведение давало в основном
+       несуществующие кольца: на данных USP1 химически корректной оказывалась
+       18 % структур среднего варианта. Химик в такой серии пишет «кольцо A
+       выбрано из перечня», и именно так кольцо теперь и описывается.
+
+    Альтернативы — реально наблюдавшиеся кольцевые системы вместе со всеми
+    заместителями на них (оксо, тиоксо, N-метил входят в идентичность
+    кольца). Точки присоединения ориентированы: атом-заглушка несёт номер
+    атома ядра, к которому он присоединён, поэтому «пиридин-2,5-диил»
+    не может быть подставлен развёрнутым.
     """
 
     label: str
     seed_core_index: int
     alternatives: Dict[str, List[int]] = field(default_factory=dict)
-    # Заместители, встреченные на самом переменном кольце, по альтернативам:
-    # фрагмент кольца -> {заместитель -> номера соединений}. Фтор наблюдался
-    # только на фенильном кольце, поэтому к кубану и пиразину он не относится.
+    # Оставлено для совместимости: заместители теперь входят в альтернативу.
     substituents: Dict[str, Dict[str, List[int]]] = field(default_factory=dict)
+    system_core_indices: List[int] = field(default_factory=list)
+    # Номер точки присоединения (= индекс атома ядра + 1) -> описание соседа
+    # (англ., рус. в творительном падеже).
+    attachments: Dict[int, Tuple[str, str]] = field(default_factory=dict)
+    reason: str = "bridge"
 
-    def all_substituents(self) -> List[str]:
-        out: List[str] = []
-        for subs in self.substituents.values():
-            for frag in subs:
-                if frag not in out:
-                    out.append(frag)
-        return out
+    def ordered(self) -> List[str]:
+        return sorted(self.alternatives, key=lambda f: (min(self.alternatives[f]), f))
+
+    def tag(self, fragment: str) -> str:
+        idx = self.ordered().index(fragment)
+        letters = "abcdefghijklmnopqrstuvwxyz"
+        suffix = letters[idx] if idx < 26 else f"{letters[idx // 26 - 1]}{letters[idx % 26]}"
+        return f"{self.label}-{suffix}"
+
+    def name(self, fragment: str, lang: str = "en") -> str:
+        """Название альтернативы, если оно известно и однозначно; иначе ""."""
+        plain = _strip_maps(fragment)
+        names = _canonical_ring_names_cached()
+        if plain in names and lang != "ru":
+            return names[plain]
+        if plain in names and lang == "ru":
+            return _RING_NAMES_RU.get(names[plain], "")
+        return ""
 
     def options(self, lang: str = "en") -> List[str]:
-        """Названия альтернатив; у той, где наблюдался заместитель, с оговоркой."""
-        out: List[str] = []
-        for frag in self.alternatives:
-            name = describe_ring(frag)
-            subs = self.substituents.get(frag) or {}
-            if subs:
-                names = ", ".join(
-                    describe_fragment(f, lang="ru" if lang == "ru" else "en")
-                    for f in subs
-                )
-                name += (
-                    f" optionally substituted with one {names}"
-                    if lang != "ru"
-                    else f", необязательно замещённый одной группой {names}"
-                )
-            out.append(name)
+        """Альтернативы как «(Y1-a) 1,4-phenylene» — для таблиц и описания."""
+        out = []
+        for frag in self.ordered():
+            name = self.name(frag, lang)
+            out.append(f"({self.tag(frag)})" + (f" {name}" if name else ""))
         return out
+
+    def attachment_symbols(self) -> Dict[int, str]:
+        return {m: "*" * (i + 1) for i, m in enumerate(sorted(self.attachments))}
+
+    def attachment_clause(self, lang: str = "en") -> str:
+        symbols = self.attachment_symbols()
+        parts = []
+        for m in sorted(self.attachments):
+            en, ru = self.attachments[m]
+            parts.append((symbols[m], en, ru))
+        if not parts:
+            return ""
+        if lang == "ru":
+            items = [f"{sym} — связь с {ru}" for sym, _, ru in parts]
+            body = items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", а " + items[-1]
+            return f"где {body}"
+        items = [f"{sym} denotes the bond to {en}" for sym, en, _ in parts]
+        body = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+        return f"wherein {body}"
+
+    def definition(self, lang: str = "en") -> str:
+        tags = [f"({self.tag(f)})" for f in self.ordered()]
+        clause = self.attachment_clause(lang)
+        if lang == "ru":
+            listed = _join_or_ru(tags)
+            text = f"{self.label} представляет собой группу формулы {listed}, изображённой ниже"
+            return text + (f", {clause}" if clause else "") + ";"
+        listed = _join_or(tags)
+        text = f"{self.label} is a group of formula {listed} as depicted below"
+        return text + (f", {clause}" if clause else "") + ";"
+
+    def structures(self, lang: str = "en") -> List[Tuple[str, str]]:
+        """Рисунки альтернатив: (подпись, CXSMILES с метками * и **)."""
+        out = []
+        symbols = self.attachment_symbols()
+        for frag in self.ordered():
+            mol = Chem.MolFromSmiles(frag)
+            if mol is None:
+                continue
+            em = Chem.RWMol(mol)
+            for atom in em.GetAtoms():
+                if atom.GetAtomicNum() == 0:
+                    m = atom.GetAtomMapNum()
+                    atom.SetProp("atomLabel", symbols.get(m, "*"))
+                    atom.SetAtomMapNum(0)
+            name = self.name(frag, lang)
+            caption = f"({self.tag(frag)})" + (f" {name}" if name else "")
+            out.append((caption, Chem.MolToCXSmiles(em.GetMol())))
+        return out
+
+    def all_substituents(self) -> List[str]:
+        return []
+
+
+_RING_NAMES_RU = {
+    "1,4-phenylene": "1,4-фенилен",
+    "1,2-phenylene": "1,2-фенилен",
+    "1,3-phenylene": "1,3-фенилен",
+    "cubane-1,4-diyl": "кубан-1,4-диил",
+    "bicyclo[2.2.2]octane-1,4-diyl": "бицикло[2.2.2]октан-1,4-диил",
+    "bicyclo[1.1.1]pentane-1,3-diyl": "бицикло[1.1.1]пентан-1,3-диил",
+    "pyridine-2,5-diyl": "пиридин-2,5-диил",
+    "pyridazine-3,6-diyl": "пиридазин-3,6-диил",
+    "pyrimidine-2,5-diyl": "пиримидин-2,5-диил",
+    "pyrazine-2,5-diyl": "пиразин-2,5-диил",
+    "cyclohexane-1,4-diyl": "циклогексан-1,4-диил",
+}
+
+
+def _strip_maps(fragment: str) -> str:
+    mol = Chem.MolFromSmiles(fragment)
+    if mol is None:
+        return fragment
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)
+    return Chem.MolToSmiles(mol)
+
+
+def _canonical_ring_names_cached() -> Dict[str, str]:
+    global _RING_NAMES_CANONICAL
+    if not _RING_NAMES_CANONICAL:
+        _RING_NAMES_CANONICAL = _canonical_ring_names()
+    return _RING_NAMES_CANONICAL
 
 
 def _ring_options(rp: "RingPosition") -> List[str]:
@@ -577,6 +739,7 @@ def _exo_fragment(
     ]
     if not first_shell:
         return [], False
+    _ensure_cip(mol)
 
     fragments: List[str] = []
     for attach in first_shell:
@@ -617,15 +780,75 @@ def _exo_fragment(
             continue
         if "." in smiles:
             continue
+        _register_fragment_stereo(frag, smiles)
         fragments.append(smiles)
 
     return fragments, False
+
+
+def _ensure_cip(mol: Chem.Mol) -> None:
+    """Дескрипторы CIP в контексте целой молекулы (один раз на молекулу)."""
+    if mol.HasProp("_pf_cip_done"):
+        return
+    try:
+        rdCIPLabeler.AssignCIPLabels(mol)
+    except Exception:  # noqa: BLE001
+        pass
+    for atom in mol.GetAtoms():
+        if atom.HasProp("_CIPCode"):
+            atom.SetProp("pf_cip", atom.GetProp("_CIPCode"))
+    mol.SetBoolProp("_pf_cip_done", True)
+
+
+def _output_order(mol: Chem.Mol) -> List[int]:
+    raw = mol.GetProp("_smilesAtomOutputOrder")
+    return [int(x) for x in raw.strip("[]").split(",") if x.strip()]
+
+
+def _register_fragment_stereo(frag: Chem.Mol, smiles: str) -> None:
+    """Запоминает R/S атомов фрагмента по индексам его канонического SMILES.
+
+    Дескриптор зависит от всей молекулы, а не только от фрагмента, поэтому
+    берётся из исходного соединения. Без этого два энантиомера
+    2,2,2-трифтор-1-гидроксиэтила (WO 2023/085367) получали одно имя, и в
+    перечне R1 стояли дубли.
+    """
+    if not any(a.HasProp("pf_cip") for a in frag.GetAtoms()):
+        return
+    order = _output_order(frag)
+    parsed = Chem.MolFromSmiles(smiles)
+    if parsed is None:
+        return
+    canon = Chem.MolToSmiles(parsed)
+    order2 = _output_order(parsed)
+    labels: Dict[int, str] = {}
+    for k, i_parsed in enumerate(order2):
+        atom = frag.GetAtomWithIdx(order[i_parsed])
+        if atom.HasProp("pf_cip"):
+            labels[k] = atom.GetProp("pf_cip")
+    register_stereo(canon, labels)
 
 
 def _bare_core(exemplar: Chem.Mol, match: Sequence[int]) -> Optional[Chem.Mol]:
     """Ядро, вырезанное из эталонной молекулы (без внешних заместителей)."""
     em = Chem.RWMol(exemplar)
     keep = set(match)
+    # Ароматический азот, у которого срезается заместитель (N-метил пиразола),
+    # должен получить водород: иначе кольцо не кекулизуется, и запасной путь
+    # ниже превращал ароматический пиразол в насыщенный цикл. На наборе
+    # экспертной сессии из-за этого ни одно соединение не собиралось обратно.
+    for ai in keep:
+        atom = exemplar.GetAtomWithIdx(ai)
+        if not (atom.GetIsAromatic() and atom.GetSymbol() == "N"):
+            continue
+        lost = sum(
+            1 for b in atom.GetBonds()
+            if b.GetOtherAtomIdx(ai) not in keep and b.GetBondType() == Chem.BondType.SINGLE
+        )
+        if lost:
+            target = em.GetAtomWithIdx(ai)
+            target.SetNumExplicitHs(target.GetNumExplicitHs() + lost)
+            target.SetNoImplicit(True)
     for ai in sorted([a.GetIdx() for a in exemplar.GetAtoms() if a.GetIdx() not in keep], reverse=True):
         em.RemoveAtom(ai)
     core = em.GetMol()
@@ -671,6 +894,219 @@ def _bare_core(exemplar: Chem.Mol, match: Sequence[int]) -> Optional[Chem.Mol]:
         return None
 
 
+# --- кольцевые системы как переменные ---------------------------------------
+
+
+def _system_core_indices(
+    mols: Sequence[Chem.Mol], matches: Sequence[Sequence[int]], seed_cis: Sequence[int]
+) -> List[int]:
+    """Индексы ядра, входящие в кольцевую систему, — с замыканием по всем соединениям.
+
+    В одном соединении система может захватывать атомы ядра, которые в другом
+    принадлежат иной системе; тогда переменной становится их объединение.
+    """
+    cis = set(seed_cis)
+    changed = True
+    while changed:
+        changed = False
+        for mol, match in zip(mols, matches):
+            if not match:
+                continue
+            atoms = set()
+            for ci in cis:
+                atoms |= _ring_system_atoms(mol, match[ci])
+            extra = {ci for ci, ai in enumerate(match) if ai in atoms} - cis
+            if extra:
+                cis |= extra
+                changed = True
+    return sorted(cis)
+
+
+_ATTACH_BASE = 1000
+
+
+def _attach_target(map_number: int) -> int:
+    """Индекс атома ядра, к которому ведёт точка присоединения."""
+    return map_number % _ATTACH_BASE - 1
+
+
+def _attach_source(map_number: int) -> int:
+    """Индекс атома ядра на стороне кольца (или -1, если он вне ядра)."""
+    return map_number // _ATTACH_BASE - 1
+
+
+def _system_fragment(mol: Chem.Mol, match: Sequence[int], system_cis: Sequence[int]) -> str:
+    """Кольцевая система соединения вместе с её заместителями, с ориентированными связями.
+
+    Атом-заглушка на каждой связи с остальным ядром несёт номер атома ядра + 1
+    (atom map). Заместители на кольце (не ведущие в ядро) входят во фрагмент.
+    Пустая строка — если фрагмент не собрать.
+    """
+    core = set(match)
+    inv = {ai: ci for ci, ai in enumerate(match)}
+    system_ai = set()
+    for ci in system_cis:
+        system_ai |= _ring_system_atoms(mol, match[ci])
+    system_core = {match[ci] for ci in system_cis}
+    keep = set(system_ai)
+    stack = [nb.GetIdx() for ai in system_ai for nb in mol.GetAtomWithIdx(ai).GetNeighbors()
+             if nb.GetIdx() not in core and nb.GetIdx() not in system_ai]
+    while stack:
+        i = stack.pop()
+        if i in keep:
+            continue
+        keep.add(i)
+        for nb in mol.GetAtomWithIdx(i).GetNeighbors():
+            j = nb.GetIdx()
+            if j not in keep and j not in core:
+                stack.append(j)
+    em = Chem.RWMol(mol)
+    for ai in sorted(keep):
+        for nb in mol.GetAtomWithIdx(ai).GetNeighbors():
+            j = nb.GetIdx()
+            if j in keep or j not in core or j in system_core:
+                continue
+            bond = mol.GetBondBetweenAtoms(ai, j)
+            d = em.AddAtom(Chem.Atom(0))
+            # Номер точки присоединения кодирует обе стороны связи: атом ядра
+            # снаружи (q) и, если атом кольца сам входит в ядро, его индекс (p).
+            # По паре (p, q) сшиваются два соседних переменных кольца.
+            p_ci = inv.get(ai, -1)
+            em.GetAtomWithIdx(d).SetAtomMapNum(_ATTACH_BASE * (p_ci + 1) + inv[j] + 1)
+            bt = bond.GetBondType()
+            if bt == Chem.BondType.AROMATIC:
+                bt = Chem.BondType.SINGLE
+            em.AddBond(ai, d, bt)
+    n_orig = mol.GetNumAtoms()
+    remove = [i for i in range(n_orig) if i not in keep]
+    for i in sorted(remove, reverse=True):
+        em.RemoveAtom(i)
+    frag = em.GetMol()
+    try:
+        Chem.SanitizeMol(frag)
+    except Exception:  # noqa: BLE001
+        return ""
+    return Chem.MolToSmiles(frag)
+
+
+_RING_KIND = {
+    # (размер, ароматичность, число N, число O, число S) -> (англ., рус. творит.)
+    (6, True, 0, 0, 0): ("the benzene ring", "бензольным кольцом"),
+    (6, True, 1, 0, 0): ("the pyridine ring", "пиридиновым кольцом"),
+    (5, True, 0, 0, 1): ("the thiophene ring", "тиофеновым кольцом"),
+    (5, True, 0, 1, 0): ("the furan ring", "фурановым кольцом"),
+    (5, True, 3, 0, 0): ("the triazole ring", "триазольным кольцом"),
+    (5, True, 4, 0, 0): ("the tetrazole ring", "тетразольным кольцом"),
+    (5, True, 1, 1, 0): ("the oxazole ring", "оксазольным кольцом"),
+    (5, True, 1, 0, 1): ("the thiazole ring", "тиазольным кольцом"),
+    (5, False, 1, 1, 0): ("the isoxazoline ring", "изоксазолиновым кольцом"),
+}
+
+
+def _ring_phrase(mol: Chem.Mol, ring: Sequence[int]) -> Tuple[str, str]:
+    atoms = [mol.GetAtomWithIdx(i) for i in ring]
+    n = len(ring)
+    aromatic = all(a.GetIsAromatic() for a in atoms)
+    cnt = {el: sum(1 for a in atoms if a.GetSymbol() == el) for el in ("N", "O", "S")}
+    if aromatic and n == 6 and cnt["N"] == 2 and not cnt["O"] and not cnt["S"]:
+        n_pos = [k for k, a in enumerate(atoms) if a.GetSymbol() == "N"]
+        # Порядок в AtomRings идёт по циклу: расстояние между азотами по кольцу.
+        d = abs(n_pos[0] - n_pos[1])
+        d = min(d, n - d)
+        return {
+            1: ("the pyridazine ring", "пиридазиновым кольцом"),
+            2: ("the pyrimidine ring", "пиримидиновым кольцом"),
+            3: ("the pyrazine ring", "пиразиновым кольцом"),
+        }[d]
+    if aromatic and n == 5 and cnt["N"] == 2 and not cnt["O"] and not cnt["S"]:
+        n_pos = [k for k, a in enumerate(atoms) if a.GetSymbol() == "N"]
+        d = abs(n_pos[0] - n_pos[1])
+        d = min(d, n - d)
+        return (
+            ("the pyrazole ring", "пиразольным кольцом")
+            if d == 1
+            else ("the imidazole ring", "имидазольным кольцом")
+        )
+    key = (n, aromatic, cnt["N"], cnt["O"], cnt["S"])
+    if key in _RING_KIND:
+        return _RING_KIND[key]
+    if not aromatic and all(a.GetSymbol() == "C" for a in atoms):
+        names = {3: ("the cyclopropane ring", "циклопропановым кольцом"),
+                 4: ("the cyclobutane ring", "циклобутановым кольцом"),
+                 5: ("the cyclopentane ring", "циклопентановым кольцом"),
+                 6: ("the cyclohexane ring", "циклогексановым кольцом")}
+        if n in names:
+            return names[n]
+    return (f"the {n}-membered ring", f"{n}-членным циклом")
+
+
+def _dedupe_attachments(rv: "RingVariation") -> None:
+    """Одинаковые описания двух точек присоединения уточняются номером атома ядра."""
+    seen: Dict[Tuple[str, str], List[int]] = {}
+    for m, desc in rv.attachments.items():
+        seen.setdefault(desc, []).append(m)
+    for desc, ms in seen.items():
+        if len(ms) < 2:
+            continue
+        for k, m in enumerate(sorted(ms), start=1):
+            en, ru = desc
+            rv.attachments[m] = (f"{en} (attachment {k} in Formula (I))", f"{ru} (связь {k} в формуле (I))")
+
+
+def _describe_core_atom(
+    exemplar: Chem.Mol,
+    match: Sequence[int],
+    ci: int,
+    ring_positions: Sequence["RingPosition"],
+    variations: Sequence[Tuple[str, Sequence[int]]],
+    sub_positions: Sequence["SubstituentPosition"] = (),
+) -> Tuple[str, str]:
+    """Как назвать атом ядра в описании точки присоединения кольца Y."""
+    for label, cis in variations:
+        if ci in cis:
+            return (f"ring {label}", f"кольцом {label}")
+    for rp in ring_positions:
+        if rp.core_index == ci:
+            return (f"the atom {rp.label}", f"атомом {rp.label}")
+    atom = exemplar.GetAtomWithIdx(match[ci])
+    if atom.IsInRing():
+        rings = [r for r in exemplar.GetRingInfo().AtomRings() if match[ci] in r]
+        ring = min(rings, key=len)
+        x_in_ring = [rp.label for rp in ring_positions if match[rp.core_index] in ring]
+        if x_in_ring:
+            return (f"the ring containing {x_in_ring[0]}", f"кольцом, содержащим {x_in_ring[0]}")
+        en, ru = _ring_phrase(exemplar, ring)
+        if atom.GetSymbol() == "N" and "-membered" in en:
+            # «6-членный цикл» без указания атома неоднозначен; уточняем,
+            # что связь идёт к атому азота этого цикла.
+            return (f"the nitrogen atom of {en}", f"атомом азота ({ru.replace('циклом', 'цикл')})")
+        return en, ru
+    sym = atom.GetSymbol()
+    bearing = [sp.label for sp in sub_positions if sp.core_index == ci]
+    if sym == "C":
+        fluorines = sum(1 for nb in atom.GetNeighbors() if nb.GetSymbol() == "F")
+        if fluorines == 3:
+            return ("the trifluoromethyl group", "трифторметильной группой")
+        if any(b.GetBondType() == Chem.BondType.DOUBLE and b.GetOtherAtom(atom).GetSymbol() == "O"
+               for b in atom.GetBonds()):
+            return ("the carbonyl group", "карбонильной группой")
+        if bearing:
+            return (f"the carbon atom bearing {bearing[0]}", f"атомом углерода, несущим {bearing[0]}")
+        heavy = [nb for nb in atom.GetNeighbors() if nb.GetAtomicNum() > 1]
+        if len(heavy) == 1:
+            return ("the methyl group", "метильной группой")
+        if atom.GetTotalNumHs() == 2:
+            return ("the methylene group", "метиленовой группой")
+        return ("the carbon atom", "атомом углерода")
+    if sym == "N" and bearing:
+        return (f"the nitrogen atom bearing {bearing[0]}", f"атомом азота, несущим {bearing[0]}")
+    return {
+        "N": ("the nitrogen atom", "атомом азота"),
+        "O": ("the oxygen atom", "атомом кислорода"),
+        "S": ("the sulfur atom", "атомом серы"),
+    }.get(sym, (f"the {sym} atom", f"атомом {sym}"))
+
+
 # --- рисунок общей формулы -------------------------------------------------
 
 
@@ -707,8 +1143,12 @@ def formula_cxsmiles(
         collapsed: Dict[str, int] = {}
         absorbed: Dict[int, str] = {}
         for rv in ring_variations:
+            # Набор атомов — у каждой переменной свой. Раньше бралось
+            # объединение всех колец: первое кольцо поглощало и второе, второе
+            # оставалось без атомов, проверка подписей не проходила, и рисунок
+            # формулы (I) молча пропадал.
             members = sorted(
-                core_index_map[ci] for ci in variation_core_indices
+                core_index_map[ci] for ci in (rv.system_core_indices or variation_core_indices)
                 if ci in core_index_map
             )
             if not members:
@@ -779,6 +1219,12 @@ def formula_cxsmiles(
                 anchor.SetNumExplicitHs(0)
                 anchor.SetNoImplicit(False)
         out = mol.GetMol()
+        for atom in out.GetAtoms():
+            # Служебные свойства (дескрипторы CIP для названий) в машинную
+            # запись формулы не попадают.
+            for prop in ("pf_cip", "pf_ci", "_CIPCode"):
+                if atom.HasProp(prop):
+                    atom.ClearProp(prop)
         Chem.SanitizeMol(
             out,
             Chem.SanitizeFlags.SANITIZE_ALL
@@ -816,9 +1262,20 @@ def _assemble(
     sub_choice: Dict[str, "str | Tuple[str, ...]"],
     ring_positions: Sequence[RingPosition],
     sub_positions: Sequence[SubstituentPosition],
+    var_choice: Optional[Dict[str, str]] = None,
+    variations: Sequence["RingVariation"] = (),
 ) -> Optional[Chem.Mol]:
-    """Собирает конкретную молекулу по выбранным значениям переменных."""
+    """Собирает конкретную молекулу по выбранным значениям переменных.
+
+    Переменные кольца Y подставляются целиком: атомы системы в ядре удаляются,
+    на их место ставится выбранная альтернатива, и каждая её точка
+    присоединения связывается именно с тем атомом ядра, номер которого она
+    несёт. Раньше кольца Y при сборке не подставлялись вовсе, и метрика
+    химической валидности их не проверяла.
+    """
     em = Chem.RWMol(bare_core)
+    for ci, idx in core_index_map.items():
+        em.GetAtomWithIdx(idx).SetIntProp("pf_ci", ci)
     symbol_to_num = {"C": 6, "N": 7, "O": 8, "S": 16}
 
     for rp in ring_positions:
@@ -871,17 +1328,199 @@ def _assemble(
         offset = em.GetNumAtoms()
         combined = Chem.RWMol(Chem.CombineMols(em.GetMol(), frag_clean))
         new_attach = attach_in_frag - (1 if attach_in_frag > dummy_idx else 0)
-        anchor = em.GetAtomWithIdx(idx)
+        anchor = combined.GetAtomWithIdx(idx)
         anchor.SetNumExplicitHs(0)
+        anchor.SetNoImplicit(False)
         combined.AddBond(idx, offset + new_attach, bond_type)
         em = combined
 
+    chosen = [
+        (rv, (var_choice or {}).get(rv.label)) for rv in variations
+        if (var_choice or {}).get(rv.label)
+    ]
+    if chosen:
+        # Сначала удаляются все заменяемые системы, затем добавляются все
+        # альтернативы, и только потом расставляются связи. При поочерёдной
+        # замене соседних колец (фенилен Y1 рядом с пиразолом Y3) второе
+        # кольцо уже не находило атом, к которому должно присоединиться.
+        replaced = {}
+        for rv, _ in chosen:
+            for ci in rv.system_core_indices:
+                replaced[ci] = rv.label
+        remove = [
+            a.GetIdx() for a in em.GetAtoms()
+            if a.HasProp("pf_ci") and a.GetIntProp("pf_ci") in replaced
+        ]
+        for i in sorted(remove, reverse=True):
+            em.RemoveAtom(i)
+        dummies: List[Tuple[str, int, int, int, int, "Chem.BondType"]] = []
+        for rv, frag_smiles in chosen:
+            frag = Chem.MolFromSmiles(frag_smiles)
+            if frag is None:
+                return None
+            offset = em.GetNumAtoms()
+            em = Chem.RWMol(Chem.CombineMols(em.GetMol(), frag))
+            for atom in frag.GetAtoms():
+                if atom.GetAtomicNum() != 0:
+                    continue
+                m = atom.GetAtomMapNum()
+                nbrs = atom.GetNeighbors()
+                if not m or len(nbrs) != 1:
+                    return None
+                bt = frag.GetBondBetweenAtoms(atom.GetIdx(), nbrs[0].GetIdx()).GetBondType()
+                dummies.append(
+                    (rv.label, offset + atom.GetIdx(), offset + nbrs[0].GetIdx(),
+                     _attach_target(m), _attach_source(m), bt)
+                )
+        done = set()
+        for k, (label, d_idx, nb_idx, q, p, bt) in enumerate(dummies):
+            if k in done:
+                continue
+            other = replaced.get(q)
+            if other is not None and other != label:
+                partner = [
+                    j for j, (l2, _, _, q2, p2, _) in enumerate(dummies)
+                    if j not in done and j != k and l2 == other and q2 in {
+                        ci for ci, lab in replaced.items() if lab == label
+                    } and (p < 0 or p2 < 0 or (q2 == p and p2 == q))
+                ]
+                if len(partner) != 1:
+                    return None
+                j = partner[0]
+                em.AddBond(nb_idx, dummies[j][2], bt)
+                done |= {k, j}
+                continue
+            target = next(
+                (a.GetIdx() for a in em.GetAtoms()
+                 if a.HasProp("pf_ci") and a.GetIntProp("pf_ci") == q),
+                None,
+            )
+            if target is None:
+                return None
+            em.AddBond(target, nb_idx, bt)
+            t_atom = em.GetAtomWithIdx(target)
+            if t_atom.GetNoImplicit() and t_atom.GetNumExplicitHs():
+                t_atom.SetNumExplicitHs(max(0, t_atom.GetNumExplicitHs() - 1))
+            done.add(k)
+        for i in sorted((d[1] for d in dummies), reverse=True):
+            em.RemoveAtom(i)
+
     mol = em.GetMol()
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)
     try:
         Chem.SanitizeMol(mol)
     except Exception:
         return None
     return mol
+
+
+def _norm_choice(choice) -> Tuple[str, ...]:
+    """Значение позиции заместителя в единой форме: кортеж групп без «H»."""
+    if not choice:
+        return ()
+    items = (choice,) if isinstance(choice, str) else tuple(choice)
+    return tuple(sorted(canonical_fragment(f) for f in items if f and f != "[*][H]"))
+
+
+@dataclass
+class Assignment:
+    """Значения всех переменных формулы, реализованные в одном соединении."""
+
+    number: int
+    rings: Dict[str, str]
+    subs: Dict[str, Tuple[str, ...]]
+    variations: Dict[str, str]
+
+    def key(self) -> Tuple:
+        return (
+            tuple(sorted(self.rings.items())),
+            tuple(sorted(self.subs.items())),
+            tuple(sorted(self.variations.items())),
+        )
+
+
+def _assignment_of(
+    mol: Chem.Mol,
+    number: int,
+    core: Chem.Mol,
+    ring_positions: Sequence[RingPosition],
+    sub_positions: Sequence[SubstituentPosition],
+    variations: Sequence["RingVariation"],
+) -> Optional[Assignment]:
+    match = mol.GetSubstructMatch(core)
+    if not match:
+        return None
+    core_atoms = set(match)
+    rings = {rp.label: mol.GetAtomWithIdx(match[rp.core_index]).GetSymbol() for rp in ring_positions}
+    subs: Dict[str, Tuple[str, ...]] = {}
+    for sp in sub_positions:
+        frags, is_bridge = _exo_fragment(mol, match[sp.core_index], core_atoms)
+        if is_bridge:
+            return None
+        subs[sp.label] = tuple(sorted(canonical_fragment(f) for f in frags))
+    vars_: Dict[str, str] = {}
+    for rv in variations:
+        frag = _system_fragment(mol, match, rv.system_core_indices)
+        if not frag:
+            return None
+        vars_[rv.label] = frag
+    return Assignment(number, rings, subs, vars_)
+
+
+def _rebuild(
+    a: Assignment,
+    bare: Chem.Mol,
+    core_index_map: Dict[int, int],
+    ring_positions: Sequence[RingPosition],
+    sub_positions: Sequence[SubstituentPosition],
+    variations: Sequence["RingVariation"],
+) -> Optional[Chem.Mol]:
+    return _assemble(
+        bare, core_index_map, a.rings, {k: v for k, v in a.subs.items()},
+        ring_positions, sub_positions, a.variations, variations,
+    )
+
+
+def _same_compound(rebuilt: Optional[Chem.Mol], original: Chem.Mol) -> bool:
+    """Совпадает ли собранная по формуле молекула с исходным соединением.
+
+    Сравнение по InChIKey со стереохимией. Стереоцентр, который формула
+    оставляет открытым (в собранной молекуле конфигурация не задана), охватывает
+    обе конфигурации, поэтому у исходного соединения он в сравнении не
+    участвует: формула с незаданной конфигурацией серы сульфоксимина покрывает
+    и [S@], и [S@@] (WO 2023/085367, соединения 14–18). Конфигурация, которую
+    формула задаёт, сравнивается строго.
+    """
+    if rebuilt is None:
+        return False
+    try:
+        k_rebuilt = Chem.MolToInchiKey(rebuilt)
+        k_orig = Chem.MolToInchiKey(original)
+    except Exception:  # noqa: BLE001
+        return False
+    if k_rebuilt == k_orig:
+        return True
+    if k_rebuilt[:14] != k_orig[:14]:
+        return False
+    match = original.GetSubstructMatch(rebuilt)
+    if not match:
+        return False
+    relaxed = Chem.RWMol(original)
+    for i, atom in enumerate(rebuilt.GetAtoms()):
+        if atom.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED:
+            relaxed.GetAtomWithIdx(match[i]).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+    for bond in rebuilt.GetBonds():
+        if bond.GetStereo() == Chem.BondStereo.STEREONONE:
+            ob = relaxed.GetBondBetweenAtoms(match[bond.GetBeginAtomIdx()], match[bond.GetEndAtomIdx()])
+            if ob is not None:
+                ob.SetStereo(Chem.BondStereo.STEREONONE)
+    out = relaxed.GetMol()
+    try:
+        Chem.AssignStereochemistry(out, cleanIt=True, force=True)
+        return Chem.MolToInchiKey(out) == k_rebuilt
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @dataclass
@@ -916,6 +1555,7 @@ def _incompatible_pairs(
     sub_positions: Sequence[SubstituentPosition],
     samples: int = 400,
     seed: int = 20260102,
+    variations: Sequence["RingVariation"] = (),
 ) -> List[Proviso]:
     """Сочетания «значение атома кольца + заместитель», не дающие валидной структуры.
 
@@ -926,14 +1566,17 @@ def _incompatible_pairs(
     rnd = random.Random(seed)
     ring_opts = [(rp.label, rp.options) for rp in ring_positions]
     sub_opts = [(sp.label, sp.choices or [("[*][H]",)]) for sp in sub_positions]
-    baselines: List[Tuple[Dict[str, str], Dict[str, object]]] = []
+    var_opts = [(rv.label, rv.ordered()) for rv in variations]
+    baselines: List[Tuple[Dict[str, str], Dict[str, object], Dict[str, str]]] = []
     for _ in range(samples):
         ring_choice = {label: rnd.choice(opts) for label, opts in ring_opts if opts}
         sub_choice = {label: rnd.choice(opts) for label, opts in sub_opts if opts}
+        var_choice = {label: rnd.choice(opts) for label, opts in var_opts if opts}
         if _assemble(
-            bare_core, core_index_map, ring_choice, sub_choice, ring_positions, sub_positions
+            bare_core, core_index_map, ring_choice, sub_choice, ring_positions, sub_positions,
+            var_choice, variations,
         ) is not None:
-            baselines.append((ring_choice, sub_choice))
+            baselines.append((ring_choice, sub_choice, var_choice))
             if len(baselines) >= 12:
                 break
     if not baselines:
@@ -947,14 +1590,14 @@ def _incompatible_pairs(
         for value in rp.options:
             for choice in sp.choices or []:
                 ok = False
-                for ring_base, sub_base in baselines:
+                for ring_base, sub_base, var_base in baselines:
                     ring_choice = dict(ring_base)
                     ring_choice[rp.label] = value
                     sub_choice = dict(sub_base)
                     sub_choice[sp.label] = choice
                     if _assemble(
                         bare_core, core_index_map, ring_choice, sub_choice,
-                        ring_positions, sub_positions,
+                        ring_positions, sub_positions, var_base, variations,
                     ) is not None:
                         ok = True
                         break
@@ -969,7 +1612,7 @@ def describe_fragment_choice(choice) -> str:
     """Читаемое имя выбранного заместителя для текста оговорки."""
     if not choice:
         return "absent"
-    parts = [describe_fragment(canonical_fragment(f)) for f in choice]
+    parts = [describe_fragment(canonical_fragment(f), register=False) for f in choice]
     return " and ".join(parts)
 
 
@@ -981,6 +1624,7 @@ def _estimate_validity(
     max_samples: int,
     seed: int = 20260101,
     provisos: Sequence["Proviso"] = (),
+    variations: Sequence["RingVariation"] = (),
 ) -> Tuple[int, int, bool]:
     """Собирает молекулы по комбинациям переменных и считает долю валидных.
 
@@ -1009,43 +1653,49 @@ def _estimate_validity(
 
     ring_opts = [(rp.label, rp.options) for rp in ring_positions]
     sub_opts = [(sp.label, sp.choices or [("[*][H]",)]) for sp in sub_positions]
+    var_opts = [(rv.label, rv.ordered()) for rv in variations]
     total = 1
-    for _, opts in ring_opts + sub_opts:
+    for _, opts in ring_opts + sub_opts + var_opts:
         total *= max(1, len(opts))
 
     exhaustive = total <= max_samples
     rnd = random.Random(seed)
     tried = 0
     valid = 0
+    nr, ns = len(ring_opts), len(sub_opts)
 
-    if exhaustive:
-        pools = [opts for _, opts in ring_opts] + [opts for _, opts in sub_opts]
-        for combo in itertools.product(*pools) if pools else [()]:
-            ring_choice = {ring_opts[i][0]: combo[i] for i in range(len(ring_opts))}
-            sub_choice = {
-                sub_opts[j][0]: combo[len(ring_opts) + j] for j in range(len(sub_opts))
-            }
-            if not _allowed(ring_choice, sub_choice):
-                continue
-            mol = _assemble(
-                bare_core, core_index_map, ring_choice, sub_choice, ring_positions, sub_positions
-            )
-            tried += 1
-            if mol is not None:
-                valid += 1
-        return tried, valid, True
-
-    for _ in range(max_samples):
-        ring_choice = {label: rnd.choice(opts) for label, opts in ring_opts if opts}
-        sub_choice = {label: rnd.choice(opts) for label, opts in sub_opts if opts}
+    def _check(ring_choice, sub_choice, var_choice) -> None:
+        nonlocal tried, valid
         if not _allowed(ring_choice, sub_choice):
-            continue
+            return
         mol = _assemble(
-            bare_core, core_index_map, ring_choice, sub_choice, ring_positions, sub_positions
+            bare_core, core_index_map, ring_choice, sub_choice, ring_positions, sub_positions,
+            var_choice, variations,
         )
         tried += 1
         if mol is not None:
             valid += 1
+
+    if exhaustive:
+        pools = (
+            [opts for _, opts in ring_opts]
+            + [opts for _, opts in sub_opts]
+            + [opts for _, opts in var_opts]
+        )
+        for combo in itertools.product(*pools) if pools else [()]:
+            _check(
+                {ring_opts[i][0]: combo[i] for i in range(nr)},
+                {sub_opts[j][0]: combo[nr + j] for j in range(ns)},
+                {var_opts[k][0]: combo[nr + ns + k] for k in range(len(var_opts))},
+            )
+        return tried, valid, True
+
+    for _ in range(max_samples):
+        _check(
+            {label: rnd.choice(opts) for label, opts in ring_opts if opts},
+            {label: rnd.choice(opts) for label, opts in sub_opts if opts},
+            {label: rnd.choice(opts) for label, opts in var_opts if opts},
+        )
     return tried, valid, False
 
 
@@ -1060,6 +1710,7 @@ def build_markush(
     validity_samples: int = 400,
 ) -> MarkushModel:
     """Строит ядро, позиции и три варианта формулы Маркуша."""
+    reset_registries()
     mols: List[Chem.Mol] = []
     numbers: List[int] = []
     for c in compounds:
@@ -1072,6 +1723,7 @@ def build_markush(
         raise ValueError("Для построения формулы Маркуша нужно не менее двух корректных структур.")
 
     core, mode, n_atoms, smarts = _best_mcs(mols, mcs_timeout)
+    matches = [mol.GetSubstructMatch(core) for mol in mols]
 
     ring_obs: Dict[int, Dict[str, List[int]]] = {}
     exo_obs: Dict[int, Dict[str, List[int]]] = {}
@@ -1080,8 +1732,7 @@ def build_markush(
     bridge_compounds: Dict[int, List[int]] = {}
     carbon_hs: Dict[int, int] = {}
 
-    for mol, number in zip(mols, numbers):
-        match = mol.GetSubstructMatch(core)
+    for mol, number, match in zip(mols, numbers, matches):
         if not match:
             continue
         core_atoms = set(match)
@@ -1102,74 +1753,98 @@ def build_markush(
                         canonical_fragment(frag), []
                     ).append(number)
 
-    ring_positions: List[RingPosition] = []
-    counter = 0
-    for ci in sorted(ring_obs):
-        if len(ring_obs[ci]) > 1:
-            counter += 1
-            ring_positions.append(
-                RingPosition(
-                    label=f"X{counter}",
-                    core_index=ci,
-                    observed=dict(ring_obs[ci]),
-                    carbon_min_h=carbon_hs.get(ci),
-                )
-            )
-
-    sub_positions: List[SubstituentPosition] = []
-    counter = 0
-    for ci in sorted(exo_obs):
-        if ci in bridge_compounds:
-            continue
-        counter += 1
-        sub_positions.append(
-            SubstituentPosition(
-                label=f"R{counter}",
-                core_index=ci,
-                observed=dict(exo_obs[ci]),
-                optional=bool(exo_absent.get(ci)),
-                max_count=exo_max.get(ci, 1),
-            )
+    ring_positions: List[RingPosition] = [
+        RingPosition(
+            label="", core_index=ci, observed=dict(ring_obs[ci]), carbon_min_h=carbon_hs.get(ci)
         )
-
-    sub_by_core = {sp.core_index: sp.label for sp in sub_positions}
-    for rp in ring_positions:
-        rp.bears = sub_by_core.get(rp.core_index, "")
+        for ci in sorted(ring_obs)
+        if len(ring_obs[ci]) > 1
+    ]
+    sub_positions: List[SubstituentPosition] = [
+        SubstituentPosition(
+            label="",
+            core_index=ci,
+            observed=dict(exo_obs[ci]),
+            optional=bool(exo_absent.get(ci)),
+            max_count=exo_max.get(ci, 1),
+        )
+        for ci in sorted(exo_obs)
+        if ci not in bridge_compounds
+    ]
+    _relabel(ring_positions, sub_positions)
 
     exemplar_idx = 0
-    match = mols[exemplar_idx].GetSubstructMatch(core)
-    bare = _bare_core(mols[exemplar_idx], match)
-    core_index_map = {ci: i for i, ci in enumerate(sorted(range(len(match)), key=lambda x: x))}
+    exemplar = mols[exemplar_idx]
+    match = matches[exemplar_idx]
+    bare = _bare_core(exemplar, match)
     # В _bare_core атомы ядра сохраняют относительный порядок исходной молекулы,
     # поэтому позиция ci соответствует порядковому номеру match[ci] среди отобранных.
     order = sorted(range(len(match)), key=lambda ci: match[ci])
     core_index_map = {ci: pos for pos, ci in enumerate(order)}
 
-    # Переменные кольца строятся до модели: они поглощают часть X-позиций и
-    # влияют на рисунок формулы, поэтому порядок важен.
-    ring_variations: List[RingVariation] = []
-    variation_core_indices: set = set()
-    if bridge_compounds:
-        ring_variations = _build_ring_variations(
-            mols, numbers, core, sorted(bridge_compounds), sub_positions
-        )
-        exemplar_mol = mols[exemplar_idx]
-        for rv in ring_variations:
-            system = _ring_system_atoms(exemplar_mol, match[rv.seed_core_index])
-            variation_core_indices |= {ci for ci, ai in enumerate(match) if ai in system}
+    # --- какие кольцевые системы становятся переменными Y ---------------------
+    systems: List[Tuple[List[int], str]] = []
 
-    if variation_core_indices:
-        # Переменный атом внутри переменного кольца отдельной переменной быть не
-        # может: иначе одна и та же вариабельность описана дважды и дважды
-        # умножает размер пространства.
-        ring_positions = [
-            rp for rp in ring_positions if rp.core_index not in variation_core_indices
-        ]
-        for i, rp in enumerate(ring_positions, start=1):
-            rp.label = f"X{i}"
-        sub_by_core = {sp.core_index: sp.label for sp in sub_positions}
-        for rp in ring_positions:
-            rp.bears = sub_by_core.get(rp.core_index, "")
+    def _claimed(cis: Sequence[int]) -> bool:
+        return any(set(cis) & set(done) for done, _ in systems)
+
+    for ci in sorted(bridge_compounds):
+        cis = _system_core_indices(mols, matches, [ci])
+        if not _claimed(cis):
+            systems.append((cis, "bridge"))
+
+    by_system: Dict[Tuple[int, ...], List[RingPosition]] = {}
+    for rp in ring_positions:
+        cis = tuple(_system_core_indices(mols, matches, [rp.core_index]))
+        by_system.setdefault(cis, []).append(rp)
+    exemplar_assign = (
+        _assignment_of(exemplar, numbers[0], core, ring_positions, sub_positions, [])
+        if bare is not None
+        else None
+    )
+    for cis, rps in by_system.items():
+        if _claimed(cis):
+            continue
+        if bare is None or exemplar_assign is None or not _atomwise_system_ok(
+            bare, core_index_map, set(cis), rps, sub_positions, ring_positions, exemplar_assign,
+        ):
+            systems.append((list(cis), "ring_atoms"))
+
+    ring_variations: List[RingVariation] = []
+    absorbed: set = set()
+    for cis, reason in systems:
+        alternatives: Dict[str, List[int]] = {}
+        for mol, number, m in zip(mols, numbers, matches):
+            if not m:
+                continue
+            frag = _system_fragment(mol, m, cis)
+            if frag:
+                alternatives.setdefault(frag, []).append(number)
+        label = f"Y{len(ring_variations) + 1}"
+        ring_variations.append(
+            RingVariation(label, cis[0], alternatives, {}, list(cis), {}, reason)
+        )
+        absorbed |= set(cis)
+
+    if absorbed:
+        # Атомы и заместители внутри переменного кольца отдельными переменными
+        # быть не могут: они входят в саму альтернативу кольца.
+        ring_positions = [rp for rp in ring_positions if rp.core_index not in absorbed]
+        sub_positions = [sp for sp in sub_positions if sp.core_index not in absorbed]
+        _relabel(ring_positions, sub_positions)
+
+    for rv in ring_variations:
+        others = [(o.label, o.system_core_indices) for o in ring_variations if o is not rv]
+        for frag in rv.alternatives:
+            fm = Chem.MolFromSmiles(frag)
+            for atom in fm.GetAtoms() if fm is not None else []:
+                m = atom.GetAtomMapNum()
+                if atom.GetAtomicNum() == 0 and m and m not in rv.attachments:
+                    rv.attachments[m] = _describe_core_atom(
+                        exemplar, match, _attach_target(m), ring_positions, others,
+                        sub_positions,
+                    )
+        _dedupe_attachments(rv)
 
     model = MarkushModel(
         core_smarts=smarts,
@@ -1182,17 +1857,17 @@ def build_markush(
         ring_variations=ring_variations,
         formula_smiles=(
             formula_cxsmiles(
-                bare, core_index_map, ring_positions, sub_positions,
-                ring_variations, variation_core_indices,
+                bare, dict(core_index_map), ring_positions, sub_positions, ring_variations,
             )
             if bare is not None
             else ""
         ),
     )
-    if bridge_compounds:
+    bridged = [rv for rv in ring_variations if rv.reason == "bridge"]
+    if bridge_compounds and bridged:
         affected = sorted({n for ns in bridge_compounds.values() for n in ns})
         model.scaffold_compounds = affected
-        labels = ", ".join(rv.label for rv in ring_variations) or "переменного кольца"
+        labels = ", ".join(rv.label for rv in bridged)
         model.warnings.append(
             "Каркасная вариация: соединения "
             + ", ".join(str(n) for n in affected)
@@ -1200,6 +1875,15 @@ def build_markush(
             "заместителя (замена кольца на его биоизостер). Она описана переменным "
             f"кольцом {labels} формулы (I), поэтому эти соединения входят в "
             "независимый пункт наравне с остальными."
+        )
+    collapsed = [rv for rv in ring_variations if rv.reason == "ring_atoms"]
+    if collapsed:
+        model.warnings.append(
+            "Кольца "
+            + ", ".join(rv.label for rv in collapsed)
+            + " описаны перечнем наблюдавшихся кольцевых систем, а не поатомными "
+            "переменными X: независимый выбор атомов в них давал химически "
+            "невозможные структуры."
         )
 
     if bare is None:
@@ -1213,11 +1897,14 @@ def build_markush(
         res = c.result_for(primary_assay) if primary_assay else (c.results[0] if c.results else None)
         category_by_compound[c.number] = res.category if res else None
 
-    observed_combos = _observed_combinations(mols, numbers, core, ring_positions, sub_positions)
+    assignments = [
+        _assignment_of(mol, number, core, ring_positions, sub_positions, ring_variations)
+        for mol, number in zip(mols, numbers)
+    ]
 
     for level in VARIANT_LEVELS:
         model.variants[level] = _make_variant(
-            observed_combos=observed_combos,
+            assignments=assignments,
             level=level,
             model=model,
             mols=mols,
@@ -1230,173 +1917,129 @@ def build_markush(
             validity_samples=validity_samples,
         )
 
+    model.drawn_groups = dict(DRAWN_GROUPS)
     return model
 
 
-def _build_ring_variations(
-    mols: Sequence[Chem.Mol],
-    numbers: Sequence[int],
-    core: Chem.Mol,
-    bridged_core_indices: Sequence[int],
-    sub_positions: Sequence["SubstituentPosition"] = (),
-) -> List[RingVariation]:
-    """Группирует позиции с мостиком в переменные кольца формулы.
-
-    Несколько мостиковых позиций обычно принадлежат одной кольцевой системе
-    (у кубана их четыре), поэтому они схлопываются в одну переменную.
-    """
-    variations: List[RingVariation] = []
-    seen_systems: List[set] = []
-    exemplar = mols[0]
-    exemplar_match = exemplar.GetSubstructMatch(core)
-    if not exemplar_match:
-        return variations
-
-    for ci in bridged_core_indices:
-        system = _ring_system_atoms(exemplar, exemplar_match[ci])
-        if any(system & done for done in seen_systems):
-            continue
-        seen_systems.append(system)
-        label = f"Y{len(variations) + 1}"
-        alternatives: Dict[str, List[int]] = {}
-        subs: Dict[str, List[int]] = {}
-        for mol, number in zip(mols, numbers):
-            match = mol.GetSubstructMatch(core)
-            if not match:
-                continue
-            fragment = ring_system_fragment(mol, match[ci], match)
-            if fragment:
-                alternatives.setdefault(fragment, []).append(number)
-            declared_atoms = [
-                match[sp.core_index]
-                for sp in sub_positions
-                if sp.core_index < len(match)
-            ]
-            for sub in ring_substituents(mol, match[ci], match, declared_atoms):
-                subs.setdefault(fragment, {}).setdefault(
-                    canonical_fragment(sub), []
-                ).append(number)
-        if len(alternatives) > 1:
-            variations.append(RingVariation(label, ci, alternatives, subs))
-    return variations
-
-
-def covered_by(
-    mol: Chem.Mol,
-    core: Chem.Mol,
-    ring_positions: Sequence[RingPosition],
-    sub_positions: Sequence[SubstituentPosition],
-    ring_variations: Sequence["RingVariation"] = (),
-) -> bool:
-    """Описывают ли текстовые определения переменных эту молекулу целиком.
-
-    Совпадения со скелетом недостаточно. Запрос MCS содержит джокеры вида
-    [#6,#7] и нестрогие кольцевые связи, поэтому ему удовлетворяют и молекулы,
-    которых определения переменных не описывают: например, соединения с
-    мостиковым каркасом вместо ароматического кольца совпадают со скелетом,
-    хотя ни один X не допускает такой замены. Раньше покрытие считалось по
-    скелету и поэтому завышалось — в документе стояло «15 из 15» там, где
-    формула реально описывала 12.
-
-    Молекула считается покрытой, если: значение каждого переменного атома
-    кольца входит в число допустимых; каждый заместитель входит в перечень
-    допустимых для своей позиции; и ни в одной не объявленной позиции ядра нет
-    ни заместителя, ни мостика.
-    """
-    match = mol.GetSubstructMatch(core)
-    if not match:
-        return False
-    core_atoms = set(match)
-
-    # Позиции, входящие в объявленное переменное кольцо: мостик там разрешён,
-    # если сама кольцевая система — одна из перечисленных альтернатив.
-    variation_atoms: set = set()
-    declared_atoms = [
-        match[sp.core_index] for sp in sub_positions if sp.core_index < len(match)
-    ]
-    for rv in ring_variations:
-        system = _ring_system_atoms(mol, match[rv.seed_core_index])
-        fragment = ring_system_fragment(mol, match[rv.seed_core_index], match)
-        if fragment not in rv.alternatives:
-            return False
-        # Заместитель на самом переменном кольце покрыт, если он перечислен в
-        # определении Y_i именно для этой альтернативы: фтор наблюдался только
-        # на фенильном кольце, и распространять его на кубан нельзя.
-        allowed = set(rv.substituents.get(fragment, {}))
-        for sub in ring_substituents(
-            mol, match[rv.seed_core_index], match, declared_atoms
-        ):
-            if canonical_fragment(sub) not in allowed:
-                return False
-        variation_atoms |= system
-
+def _relabel(ring_positions: Sequence[RingPosition], sub_positions: Sequence[SubstituentPosition]) -> None:
+    for i, rp in enumerate(ring_positions, start=1):
+        rp.label = f"X{i}"
+    for i, sp in enumerate(sub_positions, start=1):
+        sp.label = f"R{i}"
+    sub_by_core = {sp.core_index: sp.label for sp in sub_positions}
     for rp in ring_positions:
-        symbol = mol.GetAtomWithIdx(match[rp.core_index]).GetSymbol()
-        if symbol not in rp.options:
-            return False
+        rp.bears = sub_by_core.get(rp.core_index, "")
 
-    declared = {sp.core_index for sp in sub_positions}
-    for sp in sub_positions:
-        frags, is_bridge = _exo_fragment(mol, match[sp.core_index], core_atoms)
-        if is_bridge and match[sp.core_index] not in variation_atoms:
-            return False
-        if not frags:
-            if not sp.optional:
-                return False
-            continue
-        allowed = {canonical_fragment(x) for x in sp.enumerated}
-        if any(canonical_fragment(f) not in allowed for f in frags):
-            return False
-        if len(frags) > max(1, sp.max_count):
-            return False
 
-    # Позиции ядра, для которых переменная не объявлена, должны быть «как нарисовано»:
-    # любой заместитель или мостик там формулой не описан.
-    for ci, ai in enumerate(match):
-        if ci in declared:
+_ATOMWISE_LIMIT = 4096
+
+
+def _atomwise_system_ok(
+    bare: Chem.Mol,
+    core_index_map: Dict[int, int],
+    system: set,
+    rps: Sequence[RingPosition],
+    sub_positions: Sequence[SubstituentPosition],
+    all_rps: Sequence[RingPosition],
+    exemplar: "Assignment",
+    options: Optional[Dict[str, List[str]]] = None,
+) -> bool:
+    """Можно ли описать кольцевую систему независимыми переменными атомами X.
+
+    Перебираются все сочетания значений X этой системы (вместе с заместителями
+    на её атомах), остальные переменные — как в эталонном соединении. Пара
+    «значение X + заместитель», не собирающаяся ни в одном сочетании,
+    исключается оговоркой и браком не считается. Любое другое несобираемое
+    сочетание означает, что поатомная запись описывает несуществующие кольца,
+    и система должна стать переменным кольцом Y.
+    """
+    subs = [sp for sp in sub_positions if sp.core_index in system]
+    x_pools = [(rp.label, (options or {}).get(rp.label, list(rp.observed.keys()))) for rp in rps]
+    s_pools = []
+    for sp in subs:
+        obs = [canonical_fragment(f) for f in sp.observed]
+        if sp.max_count <= 1:
+            pool = [(f,) for f in obs] + ([()] if sp.optional else [])
+        else:
+            pool = [()] if sp.optional else []
+            for k in range(1, sp.max_count + 1):
+                pool.extend(itertools.combinations_with_replacement(obs, k))
+        s_pools.append((sp.label, pool))
+    total = 1
+    for _, pool in x_pools + s_pools:
+        total *= max(1, len(pool))
+    if total > _ATOMWISE_LIMIT:
+        return False
+    results: List[Tuple[Dict[str, str], Dict[str, Tuple[str, ...]], bool]] = []
+    for combo in itertools.product(*[p for _, p in x_pools + s_pools]):
+        rings = dict(exemplar.rings)
+        subs_choice = dict(exemplar.subs)
+        for (label, _), v in zip(x_pools, combo[: len(x_pools)]):
+            rings[label] = v
+        for (label, _), v in zip(s_pools, combo[len(x_pools):]):
+            subs_choice[label] = v
+        ok = _assemble(bare, core_index_map, rings, subs_choice, all_rps, sub_positions) is not None
+        results.append((rings, subs_choice, ok))
+    bearer = {sp.core_index: sp.label for sp in subs}
+    pairs = [(rp.label, bearer[rp.core_index]) for rp in rps if rp.core_index in bearer]
+    bad_pairs = set()
+    for xl, sl in pairs:
+        seen: Dict[Tuple[str, Tuple[str, ...]], bool] = {}
+        for rings, subs_choice, ok in results:
+            k = (rings[xl], subs_choice[sl])
+            seen[k] = seen.get(k, False) or ok
+        bad_pairs |= {(xl, sl, k) for k, ok in seen.items() if not ok}
+    for rings, subs_choice, ok in results:
+        if ok:
             continue
-        frags, is_bridge = _exo_fragment(mol, ai, core_atoms)
-        if ai in variation_atoms:
-            # Мостик внутри объявленного переменного кольца и заместители на
-            # нём проверены выше, при разборе самой кольцевой вариации.
-            continue
-        if is_bridge or frags:
+        excused = any((xl, sl, (rings[xl], subs_choice[sl])) in bad_pairs for xl, sl in pairs)
+        if not excused:
             return False
     return True
 
 
-def _observed_combinations(
-    mols: Sequence[Chem.Mol],
-    numbers: Sequence[int],
-    core: Chem.Mol,
+def covered_by(
+    mol: Chem.Mol,
+    assignment: Optional[Assignment],
     ring_positions: Sequence[RingPosition],
     sub_positions: Sequence[SubstituentPosition],
-) -> List[Tuple[str, ...]]:
-    """Комбинации значений переменных, реально встретившиеся в примерах.
+    ring_variations: Sequence["RingVariation"],
+    bare: Optional[Chem.Mol],
+    core_index_map: Dict[int, int],
+) -> bool:
+    """Описывает ли формула это соединение — проверка обратной сборкой.
 
-    Узкий вариант формулы опирается на этот перечень: он задаёт не произведение
-    позиций, а конкретные сочетания, каждое из которых подтверждено примером
-    (приём «вырожденной» формулы Маркуша, как в RU 2431633).
+    Раньше соединение считалось покрытым, если каждое его значение входило в
+    перечень допустимых. Такая проверка не замечала, что из перечисленных
+    значений нельзя собрать само соединение: например, когда в «X1 is CH or N»
+    азот реально стоит в другом кольце. Теперь соединение собирается заново из
+    своих же значений переменных, и результат сравнивается с оригиналом по
+    InChIKey с учётом стереохимии. Покрыто — только если значения допустимы и
+    собранная молекула совпала с исходной.
     """
-    combos: List[Tuple[str, ...]] = []
-    for mol in mols:
-        match = mol.GetSubstructMatch(core)
-        if not match:
+    if assignment is None:
+        return False
+    for rp in ring_positions:
+        if assignment.rings.get(rp.label) not in rp.options:
+            return False
+    for sp in sub_positions:
+        value = assignment.subs.get(sp.label, ())
+        if not value:
+            if not sp.optional:
+                return False
             continue
-        core_atoms = set(match)
-        row: List[str] = []
-        for rp in ring_positions:
-            row.append(mol.GetAtomWithIdx(match[rp.core_index]).GetSymbol())
-        for sp in sub_positions:
-            frags, is_bridge = _exo_fragment(mol, match[sp.core_index], core_atoms)
-            if is_bridge:
-                row.append("bridge")
-            elif not frags:
-                row.append("H")
-            else:
-                row.append("+".join(sorted(canonical_fragment(x) for x in frags)))
-        combos.append(tuple(row))
-    return list(dict.fromkeys(combos))
+        allowed = {canonical_fragment(x) for x in sp.enumerated}
+        if any(f not in allowed for f in value):
+            return False
+        if len(value) > max(1, sp.max_count):
+            return False
+    for rv in ring_variations:
+        if assignment.variations.get(rv.label) not in rv.alternatives:
+            return False
+    if bare is None:
+        return True
+    rebuilt = _rebuild(assignment, bare, core_index_map, ring_positions, sub_positions, ring_variations)
+    return _same_compound(rebuilt, mol)
 
 
 def _make_variant(
@@ -1410,7 +2053,7 @@ def _make_variant(
     category_by_compound: Dict[int, Optional[str]],
     min_examples_for_class: int,
     validity_samples: int,
-    observed_combos: Optional[List[Tuple[str, ...]]] = None,
+    assignments: Sequence[Optional[Assignment]] = (),
 ) -> MarkushVariant:
     ring_positions = [
         RingPosition(
@@ -1432,15 +2075,7 @@ def _make_variant(
         )
         for sp in model.substituent_positions
     ]
-
-    for rp in ring_positions:
-        observed = list(rp.observed.keys())
-        if level == "broad":
-            # Широкий вариант допускает азот в позициях, где наблюдался только углерод.
-            allowed = list(dict.fromkeys(observed + ["N", "C"]))
-        else:
-            allowed = observed
-        rp.allowed = allowed
+    ring_variations = list(model.ring_variations)
 
     for sp in sub_positions:
         sp.allowed = generalize(
@@ -1448,52 +2083,69 @@ def _make_variant(
             level=level,
             min_examples_for_class=min_examples_for_class,
         )
+    for rp in ring_positions:
+        rp.allowed = list(rp.observed.keys())
 
-    # Метрика 1: покрытие. Строго по определениям переменных, а не по скелету.
+    if level == "broad" and bare is not None and ring_positions:
+        # Широкий вариант допускает азот (или углерод) там, где наблюдался
+        # только один элемент, — но лишь если вся кольцевая система при этом
+        # остаётся химически осмысленной. Без этой проверки широкий вариант
+        # возвращал тот же дефект, что и поатомная запись колец.
+        exemplar_assign = next((a for a in assignments if a is not None), None)
+        wanted = {rp.label: list(dict.fromkeys(rp.allowed + ["N", "C"])) for rp in ring_positions}
+        if exemplar_assign is not None:
+            groups: Dict[Tuple[int, ...], List[RingPosition]] = {}
+            for rp in ring_positions:
+                key = tuple(sorted(_ring_system_atoms(mols[0], mols[0].GetSubstructMatch(core)[rp.core_index])))
+                groups.setdefault(key, []).append(rp)
+            match0 = mols[0].GetSubstructMatch(core)
+            for atoms, rps in groups.items():
+                system = {ci for ci, ai in enumerate(match0) if ai in set(atoms)}
+                if _atomwise_system_ok(
+                    bare, core_index_map, system, rps, sub_positions, ring_positions,
+                    exemplar_assign, options={rp.label: wanted[rp.label] for rp in rps},
+                ):
+                    for rp in rps:
+                        rp.allowed = wanted[rp.label]
+
+    # Метрика 1: покрытие — значения допустимы и соединение собирается обратно.
     core_matched = sum(1 for mol in mols if mol.HasSubstructMatch(core))
-    ring_variations = list(getattr(model, "ring_variations", []))
     covered_flags = [
-        covered_by(mol, core, ring_positions, sub_positions, ring_variations)
-        for mol in mols
+        covered_by(mol, a, ring_positions, sub_positions, ring_variations, bare, core_index_map)
+        for mol, a in zip(mols, assignments)
     ]
     matched = sum(1 for ok in covered_flags if ok)
     uncovered = [n for n, ok in zip(numbers, covered_flags) if not ok]
 
-    enumerated_only_hint = level == "narrow" and bool(observed_combos)
+    # Узкий вариант — перечень реально наблюдавшихся сочетаний (вырожденная
+    # формула по образцу RU 2431633). Сочетание включает и кольцо Y: раньше
+    # оно в ключ не входило, и соединения, различавшиеся только кольцом,
+    # схлопывались в одно сочетание (14 «сочетаний» на 15 соединений USP1).
+    distinct: Dict[Tuple, Assignment] = {}
+    for a in assignments:
+        if a is not None:
+            distinct.setdefault(a.key(), a)
+    enumerated_only = level == "narrow" and bool(distinct)
 
-    # Явные правила совместимости переменных: сочетания, не дающие валидной
-    # структуры, из формулы исключаются, а не остаются «мёртвым» объёмом.
     provisos: List[Proviso] = []
-    if bare is not None and not enumerated_only_hint:
+    if bare is not None and not enumerated_only:
         provisos = _incompatible_pairs(
-            bare, core_index_map, ring_positions, sub_positions
+            bare, core_index_map, ring_positions, sub_positions, variations=ring_variations
         )
 
     # Метрика 2: комбинаторный размер пространства.
-    enumerated_only = level == "narrow" and bool(observed_combos)
     if enumerated_only:
-        space = len(observed_combos or [])
+        space = len(distinct)
     else:
         space = 1
         for rv in ring_variations:
-            # Альтернатива с необязательным заместителем на кольце даёт два
-            # варианта: с заместителем и без. Без этого размер пространства
-            # занижался, хотя пункт 1 охватывает оба.
-            space *= max(
-                1,
-                sum(
-                    1 + len(rv.substituents.get(frag) or {})
-                    for frag in rv.alternatives
-                ),
-            )
+            space *= max(1, len(rv.alternatives))
         paired = {}
         for rp in ring_positions:
             sp = next((x for x in sub_positions if x.core_index == rp.core_index), None)
             if sp is None:
                 space *= max(1, len(rp.options))
                 continue
-            # Позиция с заместителем считается парой: запрещённые оговоркой
-            # сочетания в объём притязаний не входят.
             banned = {
                 (pr.ring_value, pr.sub_option)
                 for pr in provisos
@@ -1515,25 +2167,25 @@ def _make_variant(
     # Метрики 3 и 4: поддержка примерами и «пустые» альтернативы.
     support: List[ValueSupport] = []
     empty: List[str] = []
+
+    def _cats(comps: Sequence[int]) -> Dict[str, int]:
+        out: Dict[str, int] = {}
+        for n in comps:
+            cat = category_by_compound.get(n)
+            if cat:
+                out[cat] = out.get(cat, 0) + 1
+        return out
+
     for rv in ring_variations:
-        for fragment, comps in rv.alternatives.items():
-            cats_rv: Dict[str, int] = {}
-            for n in sorted(set(comps)):
-                cat = category_by_compound.get(n)
-                if cat:
-                    cats_rv[cat] = cats_rv.get(cat, 0) + 1
-            support.append(
-                ValueSupport(rv.label, describe_ring(fragment), sorted(set(comps)), cats_rv)
-            )
+        for fragment in rv.ordered():
+            comps = sorted(set(rv.alternatives[fragment]))
+            name = rv.name(fragment)
+            value = f"({rv.tag(fragment)})" + (f" {name}" if name else "")
+            support.append(ValueSupport(rv.label, value, comps, _cats(comps)))
     for rp in ring_positions:
         for value in rp.options:
             comps = sorted(set(rp.observed.get(value, [])))
-            cats: Dict[str, int] = {}
-            for n in comps:
-                cat = category_by_compound.get(n)
-                if cat:
-                    cats[cat] = cats.get(cat, 0) + 1
-            support.append(ValueSupport(rp.label, value, comps, cats))
+            support.append(ValueSupport(rp.label, value, comps, _cats(comps)))
             if not comps:
                 empty.append(f"{rp.label} = {value}")
     for sp in sub_positions:
@@ -1541,27 +2193,26 @@ def _make_variant(
             for member in cls.members:
                 canon = canonical_fragment(member)
                 comps = sorted(set(sp.observed.get(canon, [])))
-                cats = {}
-                for n in comps:
-                    cat = category_by_compound.get(n)
-                    if cat:
-                        cats[cat] = cats.get(cat, 0) + 1
-                support.append(ValueSupport(sp.label, describe_fragment(canon), comps, cats))
+                shown = describe_fragment(canon, register=False)
+                support.append(ValueSupport(sp.label, shown, comps, _cats(comps)))
                 if not comps:
-                    empty.append(f"{sp.label} = {describe_fragment(canon)}")
+                    empty.append(f"{sp.label} = {shown}")
 
-    # Метрика 5: химическая валидность собранных молекул.
+    # Метрика 5: химическая валидность — всегда измеряется сборкой молекул.
     sampled = valid = 0
     exhaustive = False
-    if enumerated_only:
-        # Узкий вариант перечисляет только реально полученные молекулы,
-        # поэтому все его структуры химически корректны по построению.
-        sampled = valid = len(observed_combos or [])
+    if enumerated_only and bare is not None:
+        # Раньше узкий вариант объявлялся корректным «по построению», без
+        # сборки. Теперь каждое сочетание собирается и проверяется RDKit.
+        for a in distinct.values():
+            sampled += 1
+            if _rebuild(a, bare, core_index_map, ring_positions, sub_positions, ring_variations) is not None:
+                valid += 1
         exhaustive = True
     elif bare is not None:
         sampled, valid, exhaustive = _estimate_validity(
             bare, core_index_map, ring_positions, sub_positions,
-            max_samples=validity_samples, provisos=provisos,
+            max_samples=validity_samples, provisos=provisos, variations=ring_variations,
         )
 
     metrics = MarkushMetrics(

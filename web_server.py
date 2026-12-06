@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import inspect
+import io
 import json
 import os
 import secrets
@@ -19,6 +20,8 @@ import sys
 import tempfile
 import traceback
 import uuid
+from time import perf_counter
+from decimal import InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +38,9 @@ from pydantic import BaseModel, Field
 
 # Импорт ядра PatentForge
 try:
+    from patentforge.core.review import audit_data, benchmark_reference, compare_reference, plain_paragraph, registry_result
+    from patentforge.core.similarity import cosine_tfidf, docx_text
+    from patentforge.core.output_metrics import automatic_review_rows, document_rows, variant_rows
     from patentforge.export.docx_exporter import DocxOptions
     from patentforge.export.markdown_exporter import export_markdown
     from patentforge.export.render import structure_png
@@ -214,6 +220,7 @@ def _serialize_result(
         variants_payload[key] = {
             "key": key,
             "title_ru": getattr(v, "title_ru", key),
+            "explanations": variant_rows(v),
             "coverage_matched": getattr(metrics, "coverage_matched", 0),
             "coverage_total": getattr(metrics, "coverage_total", 0),
             "coverage_pct": getattr(metrics, "coverage_pct", 0),
@@ -382,6 +389,10 @@ def _serialize_result(
             "info_count": sum(1 for i in issues_payload if i["severity"] == "info"),
             "translation_quality": report_json_data.get("translation_quality"),
         },
+        # Сходство исходных файлов с готовой заявкой (TF-IDF): показывает,
+        # какая часть каждого источника дошла до текста.
+        "source_similarity": report_json_data.get("сходство_источников_с_заявкой", {}),
+        "output_metrics": document_rows(result, outputs["docx"]),
         "markush": markush_payload,
         "assay_ids": assay_ids,
         "compounds": compounds_payload,
@@ -407,6 +418,7 @@ def _serialize_result(
 
 
 def _execute_pipeline(project_id: str, paths: list[str], params: dict[str, Any], workdir: Path) -> dict[str, Any]:
+    started = perf_counter()
     if not PATENTFORGE_AVAILABLE:
         raise HTTPException(
             status_code=503,
@@ -442,11 +454,28 @@ def _execute_pipeline(project_id: str, paths: list[str], params: dict[str, Any],
         raise HTTPException(status_code=400, detail=f"Ошибка выполнения пайплайна: {exc}\n{tb}") from exc
 
     payload = _serialize_result(project_id, result, params, workdir)
+    draft_path = workdir / "draft" / "patent_draft.docx"
+    audit = audit_data(result, draft_path)
+    payload["review"] = {"revision": uuid.uuid4().hex, "items": audit["items"]}
+    payload["review"]["registry"] = registry_result(audit)
+
+    actual_keys = {c["inchikey"] for c in audit["compounds"]}
+    for name in ("ru2704967", "wo2023085367"):
+        reference = benchmark_reference(name, ROOT)
+        if actual_keys == {link["inchikey"] for link in reference["links"]}:
+            payload["review"]["benchmark"] = name
+            payload["review"]["benchmark_result"] = compare_reference(audit, reference)
+            break
+    payload["automatic_review"] = automatic_review_rows(
+        result, workdir / "draft" / "patent_draft.docx", perf_counter() - started
+    )
     PROJECTS[project_id] = {
         "workdir": workdir,
         "paths": paths,
         "params": params,
         "payload": payload,
+        "audit": audit,
+        "original_docx": draft_path.read_bytes(),
     }
     return payload
 
@@ -585,6 +614,134 @@ async def analyze_project(
 
     payload = _execute_pipeline(project_id, paths, params, workdir)
     return JSONResponse(content=payload)
+
+
+class AuditRequest(BaseModel):
+    revision: str
+    benchmark: str = ""
+    reference: dict[str, Any] | None = None
+
+
+class ReviewedDocumentRequest(BaseModel):
+    revision: str
+    edits: dict[int, str]
+
+
+def review_session(project_id: str, revision: str):
+    session = PROJECTS.get(project_id)
+    if not session or session.get("payload", {}).get("review", {}).get("revision") != revision:
+        raise HTTPException(409, "Версия заявки изменилась. Откройте свежий результат сборки.")
+    return session
+
+
+@app.post("/api/projects/{project_id}/review/reference")
+def evaluate_reference(project_id: str, req: AuditRequest):
+    session = review_session(project_id, req.revision)
+    try:
+        reference = benchmark_reference(req.benchmark, ROOT) if req.benchmark else req.reference
+        if reference is None:
+            raise ValueError("Выберите эталон или загрузите JSON.")
+        return compare_reference(session["audit"], reference)
+    except (ValueError, KeyError, TypeError, AttributeError, InvalidOperation) as error:
+        raise HTTPException(400, f"Проверьте эталон. {error}") from None
+
+
+@app.post("/api/projects/{project_id}/review/text-similarity")
+async def calculate_text_similarity(
+    project_id: str, revision: str = Form(...), text: str = Form(""),
+    file: UploadFile | None = File(None),
+):
+    from zipfile import BadZipFile, ZipFile
+    from lxml.etree import XMLSyntaxError
+    from docx.opc.exceptions import PackageNotFoundError
+
+    session = review_session(project_id, revision)
+    try:
+        if file and file.filename:
+            if text.strip():
+                raise ValueError("Выберите один источник сравнения: текст или файл.")
+            raw = await file.read(5_000_001)
+            if len(raw) > 5_000_000:
+                raise ValueError("Размер файла должен быть до 5 МБ.")
+            extension = Path(file.filename).suffix.lower()
+            if extension == ".docx":
+                with ZipFile(io.BytesIO(raw)) as archive:
+                    if sum(item.file_size for item in archive.infolist()) > 30_000_000:
+                        raise ValueError("Слишком большой объём распакованных данных.")
+                text = docx_text(io.BytesIO(raw))
+            elif extension == ".txt":
+                text = raw.decode("utf-8-sig")
+            else:
+                raise ValueError("Используйте файл DOCX или TXT в кодировке UTF-8.")
+        if len(text) > 1_000_000:
+            raise ValueError("Текст сравнения должен быть до 1 000 000 символов.")
+        return cosine_tfidf(docx_text(io.BytesIO(session["original_docx"])), text)
+    except UnicodeDecodeError as error:
+        raise HTTPException(400, "Сохраните текстовый файл в кодировке UTF-8.") from error
+    except (BadZipFile, XMLSyntaxError, PackageNotFoundError, KeyError) as error:
+        raise HTTPException(400, "Не удалось прочитать файл DOCX.") from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.post("/api/projects/{project_id}/review/word-changes")
+async def compare_word(project_id: str, revision: str = Form(...), file: UploadFile = File(...)):
+    from docx import Document
+    from zipfile import BadZipFile, ZipFile
+
+    session = review_session(project_id, revision)
+    raw = await file.read(20_000_001)
+    if len(raw) > 20_000_000:
+        raise HTTPException(400, "Размер DOCX должен быть до 20 МБ.")
+    try:
+        with ZipFile(io.BytesIO(raw)) as archive:
+            if sum(entry.file_size for entry in archive.infolist()) > 60_000_000:
+                raise ValueError("Слишком большой объём распакованных данных.")
+        edited = Document(io.BytesIO(raw))
+    except (BadZipFile, ValueError, KeyError) as error:
+        raise HTTPException(400, "Не удалось открыть файл как DOCX.") from error
+    from collections import Counter
+
+    def indexed(paragraphs):
+        counts = Counter()
+        for paragraph in paragraphs:
+            match = re.match(r"^(\[\d+\]|\d+\.)\s+", paragraph.strip())
+            if match:
+                counts[(match.group(1), paragraph.strip())] += 1
+        return counts
+
+    original = Document(io.BytesIO(session["original_docx"]))
+    before = indexed(p.text for p in original.paragraphs)
+    after = indexed(p.text for p in edited.paragraphs)
+    old = before - after
+    new = after - before
+    shared = set(label for label, _ in before) & set(label for label, _ in after)
+    return {"shared": len(shared), "total": sum(before.values()),
+            "before": [x[1] for x in old.elements()], "after": [x[1] for x in new.elements()]}
+
+
+@app.post("/api/projects/{project_id}/review/docx")
+def download_reviewed(project_id: str, req: ReviewedDocumentRequest):
+    from docx import Document
+
+    session = review_session(project_id, req.revision)
+    allowed = {item["id"] for item in session["audit"]["items"]}
+    if not req.edits.keys() <= allowed:
+        raise HTTPException(400, "В запросе есть фрагмент, недоступный для редактирования.")
+    doc = Document(io.BytesIO(session["original_docx"]))
+    paragraphs = doc.paragraphs
+    for index, value in req.edits.items():
+        paragraph = paragraphs[index]
+        if (not plain_paragraph(paragraph) or not value.strip() or len(value) > 30000
+                or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", value)):
+            raise HTTPException(400, "Исправьте пустой, слишком длинный или нечитаемый фрагмент.")
+        paragraph.runs[0].text = value
+        for run in paragraph.runs[1:]:
+            run.text = ""
+    stream = io.BytesIO()
+    doc.save(stream)
+    return Response(stream.getvalue(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": 'attachment; filename="patent_reviewed.docx"'})
 
 
 @app.post("/api/projects/{project_id}/recalculate")

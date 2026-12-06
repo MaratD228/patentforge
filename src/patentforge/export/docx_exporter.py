@@ -206,6 +206,15 @@ def export_docx(
                 for row in t.rows:
                     cells = tbl.add_row().cells
                     for j, value in enumerate(row[: len(t.headers)]):
+                        # Колонка структур: соединение в патенте задаётся
+                        # изображением, а не строкой SMILES.
+                        if j == t.structure_column and opts.include_structures and value:
+                            png = structure_png(value, 520, 220)
+                            if png:
+                                cells[j].text = ""
+                                run = cells[j].paragraphs[0].add_run()
+                                run.add_picture(io.BytesIO(png), width=Mm(55))
+                                continue
                         cells[j].text = value
                 for row in tbl.rows:
                     for cell in row.cells:
@@ -349,9 +358,35 @@ def _append_appendix(
         draft.renumbering_rows,
     )
 
+    if getattr(draft, "smiles_rows", None):
+        _table(
+            "П3. Машинные записи структур (SMILES) для сверки",
+            ["№", "SMILES", "Брутто-формула", "М.м."],
+            draft.smiles_rows,
+        )
+        note = doc.add_paragraph(
+            "В тело заявки SMILES не входит: соединение в патенте задаётся изображением "
+            "структуры (так построена таблица 1 эталонного WO 2023/083285). Эта таблица "
+            "нужна для машинной сверки структур и для подачи в базы данных."
+        )
+        _style_paragraph(note, opts, size=opts.font_size_pt - 2)
+
+    if getattr(draft, "similarity_rows", None):
+        _table(
+            "П4. Сходство исходных файлов с текстом заявки (TF-IDF, косинус)",
+            ["Исходный файл", "С заявкой", "Ближайший раздел", "С разделом", "Общие термины"],
+            draft.similarity_rows,
+        )
+        note = doc.add_paragraph(
+            "Мера показывает, какая доля лексики файла (с весами TF-IDF) дошла до текста "
+            "заявки. Низкое значение у файла с данными — повод проверить, не потеряны ли "
+            "они; у файла настроек прибора или служебной таблицы оно ожидаемо."
+        )
+        _style_paragraph(note, opts, size=opts.font_size_pt - 2)
+
     if ingest_log:
         cap = doc.add_paragraph()
-        cap.add_run("П3. Журнал чтения и сопоставления источников")
+        cap.add_run("П5. Журнал чтения и сопоставления источников")
         _style_paragraph(cap, opts, bold=True)
         for line in ingest_log:
             p = doc.add_paragraph(line, style="List Bullet")
@@ -359,14 +394,14 @@ def _append_appendix(
 
     if report is not None:
         cap = doc.add_paragraph()
-        cap.add_run(f"П4. Протокол валидации ({report.summary()})")
+        cap.add_run(f"П6. Протокол валидации ({report.summary()})")
         _style_paragraph(cap, opts, bold=True)
         rows = [[i.severity.upper(), i.code, i.message + (f" | {i.hint}" if i.hint else "")] for i in report.issues]
         _table("", ["Уровень", "Код", "Сообщение"], rows)
 
     if claim_problems:
         cap = doc.add_paragraph()
-        cap.add_run("П5. Замечания к формуле изобретения")
+        cap.add_run("П7. Замечания к формуле изобретения")
         _style_paragraph(cap, opts, bold=True)
         for line in claim_problems:
             p = doc.add_paragraph(line, style="List Bullet")

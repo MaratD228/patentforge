@@ -302,7 +302,7 @@
       include_structures: $("#chk-structures").checked,
       validity_samples: parseInt($("#validity-samples").value, 10) || 400,
       mcs_timeout: parseInt($("#mcs-timeout").value, 10) || 120,
-      llm_polish: $("#chk-llm").checked,
+      llm_polish: false,
     };
   }
 
@@ -441,6 +441,7 @@
 
   function acceptData(data) {
     state.data = data;
+    resetManualReview();
     state.builtAt = new Date();
     state.imgVersion += 1;
     state.previewVariant = data.markush?.active_variant || data.params?.variant || "medium";
@@ -527,11 +528,20 @@
     return (lang === "ru" ? v.definitions_ru : v.definitions_en) || v.definitions_en || [];
   }
 
+  function showMetrics(selector, title, rows) {
+    const panel = $(selector);
+    panel.innerHTML = `<h2>${esc(title)}</h2><div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Показатель</th><th>Результат</th><th>Что это значит</th></tr></thead>
+      <tbody>${rows.map(([name, value, note]) => `<tr><th scope="row">${esc(name)}</th><td>${esc(value)}</td><td>${esc(note)}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+  }
+
   function renderMarkush() {
     const m = state.data.markush;
     const active = m.active_variant || "medium";
     const sel = state.previewVariant || active;
     const vs = m.variants || {};
+    showMetrics("#variant-metrics", "Показатели формулы · " + variantName(sel), vs[sel]?.explanations || []);
 
     $("#markush-lead").textContent = `Общая формула построена по максимальной общей подструктуре соединений (${m.mcs_atoms} атомов). Сейчас в пункт 1 заявки входит вариант «${variantName(active)}».`;
 
@@ -1028,8 +1038,61 @@
   }
 
   // ---------- Проверки ----------
+
+  function reviewPairs() {
+    return ["matching", "facts", "claims"].map((key) => ({
+      key,
+      total: $(`#review-${key}-total`),
+      part: $(`#review-${key}-part`),
+      result: $(`#review-${key}-result`),
+    }));
+  }
+
+  function resetManualReview() {
+    $("#manual-review-form").reset();
+    $("#manual-review-entry").open = false;
+    $("#manual-review-status").textContent = "";
+    for (const { part, result } of reviewPairs()) {
+      part.setCustomValidity("");
+      result.textContent = "Нет данных сверки";
+    }
+    $("#review-time-result").textContent = "Нет данных сверки";
+  }
+
+  function calculateManualReview(event) {
+    event.preventDefault();
+    const pairs = reviewPairs();
+    for (const { total, part } of pairs) {
+      if (!total.value && !part.value) continue;
+      if (!Number.isSafeInteger(total.valueAsNumber) || !Number.isSafeInteger(part.valueAsNumber) ||
+          part.valueAsNumber > total.valueAsNumber) {
+        part.setCustomValidity("Укажите общее число и число «из них». Второе число должно быть целым и не больше первого.");
+        part.reportValidity();
+        return;
+      }
+    }
+
+    const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+    for (const { key, total, part, result } of pairs) {
+      if (!total.value) {
+        result.textContent = "Нет данных сверки";
+        continue;
+      }
+      const counts = `${fmtInt(part.valueAsNumber)} из ${fmtInt(total.valueAsNumber)}`;
+      result.textContent = key === "claims" ? counts :
+        `${counts} (${number.format(100 * part.valueAsNumber / total.valueAsNumber)} %)`;
+    }
+    const minutes = $("#review-minutes");
+    $("#review-time-result").textContent = minutes.value ?
+      `${number.format(minutes.valueAsNumber)} мин` : "Нет данных сверки";
+    $("#manual-review-status").textContent = "Результаты обновлены для этой сборки. При пересборке или обновлении страницы они сбросятся.";
+  }
+
   function renderChecks() {
     const d = state.data;
+    showMetrics("#output-metrics", "Показатели собранной заявки", d.output_metrics || []);
+    showMetrics("#automatic-review", "Автоматическая сверка заявки", d.automatic_review || []);
+    window.PatentForgeReview.render(d);
     const issues = d.validation?.issues || [];
     const claims = d.validation?.claim_problems || [];
     const s = d.summary;
@@ -1095,6 +1158,11 @@
 
   // ---------- События ----------
   document.addEventListener("DOMContentLoaded", () => {
+    $("#manual-review-form").addEventListener("submit", calculateManualReview);
+    $("#manual-review-form").addEventListener("input", () => {
+      for (const { part } of reviewPairs()) part.setCustomValidity("");
+      $("#manual-review-status").textContent = "";
+    });
     renderEmptyStates();
     renderScale();
     renderFiles();

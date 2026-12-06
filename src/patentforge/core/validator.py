@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
@@ -81,6 +83,68 @@ def _compact(numbers: Sequence[int]) -> str:
         start = prev = n
     out.append(str(start) if start == prev else f"{start}-{prev}")
     return ", ".join(out)
+
+
+_PLACEHOLDER_RE = re.compile(r"\[\*\]|\*\]|\[[0-9]*\*|\bNone\b|\?\?")
+
+
+def _check_formula_text(report: "ValidationReport", markush: MarkushModel, variant: MarkushVariant) -> None:
+    """Текст пункта 1 согласован с рисунком формулы и сам с собой.
+
+    Проверяет: в определениях нет машинных записей фрагментов («[*]CC»),
+    в перечне одного определения нет повторов, каждая переменная рисунка
+    определена в тексте, и наоборот; каждая группа «(S1)», на которую
+    ссылается текст, нарисована.
+    """
+    for lang, lines in (("en", variant.definition_lines_en()), ("ru", variant.definition_lines_ru())):
+        for line in lines:
+            if _PLACEHOLDER_RE.search(line):
+                report.add(
+                    "error",
+                    "MARKUSH_TEXT_PLACEHOLDER",
+                    f"В определении ({lang}) осталась машинная запись вместо названия: «{line[:120]}».",
+                )
+            head, _, rest = line.partition(" is " if lang == "en" else " представляет собой ")
+            if not rest:
+                continue
+            body = rest.rstrip(";").split(", and the atom")[0].split(", а атом")[0]
+            items = [x.strip() for x in re.split(r",\s+|\s+or\s+|\s+или\s+", body) if x.strip()]
+            dup = sorted({x for x in items if items.count(x) > 1})
+            if dup:
+                report.add(
+                    "error",
+                    "MARKUSH_TEXT_DUPLICATE",
+                    f"В определении {head.strip()} ({lang}) значения повторяются: {', '.join(dup)}.",
+                )
+    drawn = set()
+    if markush.formula_smiles and "|$" in markush.formula_smiles:
+        labels = markush.formula_smiles.split("|$", 1)[1].split("$", 1)[0].split(";")
+        drawn = {x for x in labels if x}
+    defined = (
+        {rv.label for rv in variant.ring_variations}
+        | {rp.label for rp in variant.ring_positions}
+        | {sp.label for sp in variant.substituent_positions}
+    )
+    if drawn and drawn != defined:
+        missing = sorted(drawn - defined)
+        extra = sorted(defined - drawn)
+        report.add(
+            "error",
+            "MARKUSH_DRAWING_MISMATCH",
+            "Переменные на рисунке формулы (I) и в тексте пункта 1 не совпадают"
+            + (f"; на рисунке без определения: {', '.join(missing)}" if missing else "")
+            + (f"; определены, но не нарисованы: {', '.join(extra)}" if extra else "")
+            + ".",
+        )
+    text = " ".join(variant.definition_lines_en())
+    referenced = set(re.findall(r"\((S\d+)\)", text))
+    known = set((markush.drawn_groups or {}).values())
+    if referenced - known:
+        report.add(
+            "error",
+            "MARKUSH_GROUP_NOT_DRAWN",
+            "Текст ссылается на группы без рисунка: " + ", ".join(sorted(referenced - known)) + ".",
+        )
 
 
 def validate(
@@ -303,14 +367,47 @@ def validate(
                     "осуществления либо теоретическое обоснование со ссылкой на уровень техники.",
                 )
             report.checks_run += 1
-            if m.validity_pct is not None and m.validity_pct < 50:
+            # Раньше здесь было предупреждение при валидности ниже 50 %, и
+            # формула USP1 с валидностью 18 % («X5 is C, N or O» на атомах
+            # конденсированного цикла) уходила в документ с одним
+            # предупреждением. Формула, которая при допустимом выборе
+            # переменных даёт несуществующую молекулу, неверна, поэтому любой
+            # провал сборки — ошибка.
+            if m.validity_pct is not None and m.validity_pct < 100:
                 report.add(
-                    "warning",
-                    "MARKUSH_LOW_CHEMICAL_VALIDITY",
+                    "error",
+                    "MARKUSH_CHEMICAL_VALIDITY",
                     f"Только {m.validity_pct}% перебранных комбинаций переменных дают химически "
                     f"корректную структуру (проверено {m.validity_sampled} комбинаций).",
-                    "Широкая формула охватывает нереализуемое химическое пространство. "
-                    "Стоит сузить перечень переменных атомов или добавить оговорки proviso.",
+                    "Каждое сочетание значений, допускаемое текстом пункта 1, обязано "
+                    "собираться в существующую молекулу. Несовместимые сочетания "
+                    "исключаются оговорками либо кольцо описывается переменной Y.",
+                )
+            report.checks_run += 1
+            _check_formula_text(report, markush, variant)
+        report.checks_run += 1
+        # Покрытие и валидность проверяются у всех вариантов, а не только у
+        # выбранного: все три выводятся в сравнении и любой может быть выбран.
+        for key, other in markush.variants.items():
+            if key == selected_variant:
+                continue
+            om = other.metrics
+            if om.coverage_matched < om.coverage_total and not set(om.uncovered) <= set(
+                markush.scaffold_compounds or []
+            ):
+                report.add(
+                    "error",
+                    "MARKUSH_COVERAGE_OTHER_VARIANT",
+                    f"Вариант «{other.title_ru}» описывает {om.coverage_matched} из "
+                    f"{om.coverage_total} соединений (не охвачены: "
+                    + _compact(om.uncovered) + ").",
+                )
+            if om.validity_pct is not None and om.validity_pct < 100:
+                report.add(
+                    "error",
+                    "MARKUSH_CHEMICAL_VALIDITY_OTHER_VARIANT",
+                    f"В варианте «{other.title_ru}» только {om.validity_pct}% комбинаций "
+                    f"собираются в корректную структуру.",
                 )
             report.checks_run += 1
             ratio = m.space_per_example

@@ -15,6 +15,12 @@
 
 from __future__ import annotations
 
+from patentforge.core.translate_pre import (
+    apply_post_pass,
+    apply_pre_pass,
+    strip_russian_adjective_tails,
+)
+
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
@@ -469,7 +475,6 @@ TERMS_EXTRA: Dict[str, str] = {
     "подготовки": "the preparation",
     "постепенно": "gradually",
     "медленно": "slowly",
-    "снова": "again",
     "шесть раз по": "six times with",
     "ацетат": "acetate",
     "карбоната": "carbonate",
@@ -928,7 +933,13 @@ NMR_MULTIPLICITY: Dict[str, str] = {
     "с": "s", "д": "d", "т": "t", "м": "m", "кв": "q", "к": "q",
     "дд": "dd", "дт": "dt", "тд": "td", "ддд": "ddd", "септ": "sept", "пент": "quint",
 }
-_NMR_TOKEN = re.compile(r"\(\s*([а-яё.\s]{1,6}?)\s*,\s*(?=\d+\s*H)", re.I)
+# Мультиплетность стоит в скобке перед числом протонов ИЛИ перед
+# константой J: «(д, J = 5.4 Гц, 1H)». Старый шаблон требовал сразу
+# числа с H, поэтому во всех спектрах с указанной J русская буква
+# оставалась: в готовом документе — «δ 4.53 (т, J = 5.4 Hz, 1H)».
+_NMR_TOKEN = re.compile(
+    r"\(\s*([а-яё.\s]{1,6}?)\s*,\s*(?=\d+\s*H|J\s*=)", re.I
+)
 
 # Части химических названий: заменяются и внутри дефисных конструкций.
 CHEM_NAMES: Dict[str, str] = {
@@ -1295,13 +1306,19 @@ _STEM_RE = re.compile(
     # Кириллица после корня тоже запрещает дописывать окончание: иначе
     # «пиразиновый» давало «pyrazineового».
     r"(" + "|".join(sorted(_STEM_ENDINGS, key=len, reverse=True))
-    + r")(?![A-Za-z\u0410-\u044f\u0401\u0451\-\[\u0001])"
+    + r")(?![A-Za-z\u0410-\u044f\u0401\u0451\-\[\u0001])",
+    re.IGNORECASE,
 )
 
 
 def _stem_endings(text: str) -> str:
     """Дописывает окончание названию, стоящему самостоятельным словом."""
-    return _STEM_RE.sub(lambda m: _STEM_ENDINGS[m.group(1)], text)
+
+    def _sub(m: "re.Match[str]") -> str:
+        value = _STEM_ENDINGS[m.group(1).lower()]
+        return value[0].upper() + value[1:] if m.group(1)[:1].isupper() else value
+
+    return _STEM_RE.sub(_sub, text)
 
 
 # Название алкана теряет концевое «e» перед локантом: «propan-2-one», но
@@ -1365,12 +1382,21 @@ def strip_source_hedges(text: str) -> str:
     return re.sub(r"\s{2,}", " ", text).replace(" ,", ",")
 
 
+# Кириллическая «С» в «°С» — это не предлог «с»: словарь коротких слов
+# превращал «90 °С» в «90 °With». И «Т. пл.» разрывается разбиением на
+# предложения по точке, поэтому обе замены делаются до разбиения.
+_DEGREE_C = re.compile(r"°\s*[СC]")
+_MELTING = re.compile(r"\bТ\.?\s*пл\.?", re.IGNORECASE)
+
+
 def _pre_split(text: str) -> str:
     """Готовит текст до разбиения на предложения.
 
     «(уш. с, 1H)» содержит точку, и разбиение по точке разрывало токен
     мультиплетности пополам, после чего «с» переводилось как предлог «with».
     """
+    text = _DEGREE_C.sub("°C", text)
+    text = _MELTING.sub("m.p.", text)
     for ru, en in _PRE_NMR.items():
         text = re.sub(re.escape(ru) + r"(?=\s*,)", en, text, flags=re.I)
     for ru, en in UNITS_CASE_SENSITIVE.items():
@@ -1447,7 +1473,8 @@ def to_patent_english(text: str) -> TranslationResult:
 
     for sentence in sentences:
         protected, stash = _protect(sentence)
-        work = _normalise_decimals(protected)
+        work = apply_pre_pass(protected)
+        work = _normalise_decimals(work)
         work = _units_after_number(work)
         work = _fix_nmr(work)
         work = _replace_map(work, BIO_PHRASES)
@@ -1462,7 +1489,9 @@ def to_patent_english(text: str) -> TranslationResult:
         work = _YL.sub("yl", work)
         work = _translate_glued(work)
         work = _replace_map(work, SHORT, whole_word=True)
+        work = apply_post_pass(work)
         work = _strip_case_endings(work)
+        work = strip_russian_adjective_tails(work)
         work = _cleanup(work)
         work = _stem_endings(work)
         work = _afforded_of(work)

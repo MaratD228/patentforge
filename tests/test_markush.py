@@ -1,6 +1,8 @@
 """Построение формулы Маркуша и её метрики."""
 
+import json
 import unittest
+from pathlib import Path
 
 from tests._common import ROOT  # noqa: F401
 
@@ -30,13 +32,23 @@ class TestSubstituents(unittest.TestCase):
         self.assertEqual(classify("[*]C").name_en, classify("[*]CC").name_en)
 
     def test_generalization_levels_differ(self) -> None:
-        observed = ["[*]C", "[*]CC"]
+        # Хлор и бром — половина класса галогенов, обобщение обосновано.
+        observed = ["[*]Cl", "[*]Br"]
         narrow = generalize(observed, "narrow")
         medium = generalize(observed, "medium")
         broad = generalize(observed, "broad")
         self.assertEqual(sum(c.size for c in narrow), 2)
         self.assertGreater(sum(c.size for c in medium), sum(c.size for c in narrow))
         self.assertGreaterEqual(sum(c.size for c in broad), sum(c.size for c in medium))
+
+    def test_medium_does_not_claim_a_class_shown_by_two_members(self) -> None:
+        # Метил и этил — 2 группы из 33 в классе «C1-C6 алкил». Средний
+        # вариант перечисляет их поимённо: иначе пункт притязает на 31
+        # неподтверждённую альтернативу (п. 53 Правил). Широкий вариант
+        # обобщает сознательно — это его назначение.
+        medium = generalize(["[*]C", "[*]CC"], "medium")
+        self.assertEqual(sum(c.size for c in medium), 2)
+        self.assertGreater(sum(c.size for c in generalize(["[*]C", "[*]CC"], "broad")), 2)
 
     def test_single_example_is_not_generalized_in_medium(self) -> None:
         # Один пример в классе не даёт права обобщать (порог min_examples_for_class).
@@ -162,3 +174,33 @@ class TestMarkush(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFormulaIsAlwaysCorrect(unittest.TestCase):
+    """Формула Маркуша обязана охватывать все примеры и всегда собираться.
+
+    Тест закрывает дефект, из-за которого в заявку попала формула
+    с химической валидностью 18 %: замены целых колец описывались
+    независимыми переменными атомами, и большинство допускаемых текстом
+    пункта 1 сочетаний не давало существующей молекулы. Проверка идёт по
+    четырём наборам (данные компании, экспертная сессия, RU 2704967,
+    WO 2023/085367) и по всем трём вариантам формулы.
+    """
+
+    DATA = Path(__file__).resolve().parent / "data"
+
+    def test_every_variant_covers_every_compound(self) -> None:
+        for name in ("company", "expert", "ru", "wo"):
+            path = self.DATA / f"markush_{name}.json"
+            if not path.is_file():
+                self.skipTest(f"нет набора {name}")
+            smiles = json.loads(path.read_text(encoding="utf-8"))
+            compounds = [Compound(number=i + 1, smiles=s) for i, s in enumerate(smiles)]
+            model = build_markush(compounds, validity_samples=120)
+            for key, variant in model.variants.items():
+                with self.subTest(dataset=name, variant=key):
+                    self.assertEqual(variant.metrics.uncovered, [])
+                    self.assertEqual(
+                        variant.metrics.coverage_matched, variant.metrics.coverage_total
+                    )
+                    self.assertEqual(variant.metrics.validity_pct, 100.0)

@@ -32,12 +32,13 @@
       <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
       <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></symbol>
+      <symbol id="i-logo" viewBox="0 0 24 24"><path d="M18.00 12.00 L15.00 17.20 L9.00 17.20 L6.00 12.00 L9.00 6.80 L15.00 6.80 Z"/><path d="M15.53 12.32 L14.05 14.90 M9.95 14.90 L8.47 12.32 M10.51 8.78 L13.49 8.78"/><path d="M18 12 L21.5 12"/><path d="M6 12 L2.5 12"/></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
     <a class="brand" href="#setup" aria-label="PatentForge, к исходным материалам">
-      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-formula"/></svg>
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logo"/></svg>
       <span>PatentForge</span>
     </a>
     <p class="project-state" id="project-state">Проект ещё не собран</p>
@@ -220,7 +221,6 @@
                     <input type="number" id="mcs-timeout" name="mcs-timeout" min="10" max="600" value="120" inputmode="numeric" />
                   </div>
                 </div>
-                <label class="check"><input type="checkbox" id="chk-llm" /><span>Править английский через LLM (правка с изменённым числом отклоняется)</span></label>
               </details>
             </section>
           </div>
@@ -235,6 +235,7 @@
         </header>
         <div class="needs-project"></div>
         <div class="built-only">
+          <section class="panel" id="variant-metrics"></section>
           <div class="markush-grid">
             <figure class="panel formula-figure">
               <div class="formula-stage" id="formula-stage"></div>
@@ -309,6 +310,7 @@
           <p>Предпросмотр того, что попадёт в DOCX. Нумерация абзацев — как в документе.</p>
         </header>
         <div class="needs-project"></div>
+        <p class="built-only"><a href="#checks">Метрики и предупреждения</a></p>
         <div class="built-only doc-grid">
           <nav class="doc-outline" aria-label="Содержание заявки" id="doc-outline"></nav>
           <div class="doc-main">
@@ -336,6 +338,160 @@
           <p id="checks-lead"></p>
         </header>
         <div class="needs-project"></div>
+        <section class="panel built-only" id="output-metrics"></section>
+        <section class="panel built-only" id="automatic-review"></section>
+
+        <section class="panel built-only" aria-labelledby="manual-review-title">
+          <h2 id="manual-review-title">Ручная сверка с источниками</h2>
+          <p class="muted">Сравните заявку с исходными файлами или проверенным эталоном. Введите свои подсчёты, чтобы получить результаты по текущей сборке.</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th scope="col">Что проверили</th><th scope="col">Результат</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Точность сопоставления соединений (Precision связей)</th><td id="review-matching-result">Нет данных сверки</td></tr>
+                <tr><th scope="row">Полнота переноса фактов (Recall фактов)</th><td id="review-facts-result">Нет данных сверки</td></tr>
+                <tr><th scope="row">Неподтверждённые утверждения (число случаев из всех проверенных)</th><td id="review-claims-result">Нет данных сверки</td></tr>
+                <tr><th scope="row">Время ручной доработки (t, мин)</th><td id="review-time-result">Нет данных сверки</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <details class="disclosure">
+            <summary>Как считаются Precision, Recall и F1</summary>
+            <ul>
+              <li><strong>Precision связей</strong> = верные связи / все проверенные связи. Если верны 9 связей из 10, точность составляет 90 %.</li>
+              <li><strong>Recall фактов</strong> = верно перенесённые факты / все факты, которые должны попасть в DOCX.</li>
+              <li><strong>Число неподтверждённых утверждений</strong> = проверенные утверждения − подтверждённые утверждения. Например, «2 из 7» означает, что для двух из семи утверждений подтверждение не найдено.</li>
+              <li><strong>Время доработки</strong> = время, потраченное на ручные исправления после получения DOCX, в минутах.</li>
+              <li><strong>F1 фактов</strong> = 2 × Precision фактов × Recall фактов / (Precision фактов + Recall фактов). Для Precision фактов нужно разделить число верно перенесённых фактов на число всех фактов, извлечённых из DOCX в рамках той же проверки. Точность связей измеряется на другом наборе, поэтому по двум показателям из этой таблицы F1 не рассчитывается.</li>
+            </ul>
+          </details>
+          <details class="disclosure" id="manual-review-entry">
+            <summary>Ввести результаты сверки</summary>
+            <form id="manual-review-form">
+
+              <fieldset class="field" data-review-pair>
+                <legend>Точность сопоставления соединений (Precision связей)</legend>
+                <p class="field-hint">Проверьте, какому соединению принадлежит методика или результат испытания. Одна связь — одна проверка.</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="review-matching-total">Проверено связей</label>
+                    <input type="number" id="review-matching-total" min="1" step="1" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="review-matching-part">Из них верных</label>
+                    <input type="number" id="review-matching-part" min="0" step="1" inputmode="numeric">
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="field" data-review-pair>
+                <legend>Полнота переноса фактов (Recall фактов)</legend>
+                <p class="field-hint">Составьте по источнику список фактов, которые должны попасть в DOCX. При сверке учитывайте соединение, испытание, показатель, значение и единицу. Эквивалентные значения в разных единицах засчитываются.</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="review-facts-total">Фактов в списке</label>
+                    <input type="number" id="review-facts-total" min="1" step="1" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="review-facts-part">Перенесено верно</label>
+                    <input type="number" id="review-facts-part" min="0" step="1" inputmode="numeric">
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="field" data-review-pair>
+                <legend>Неподтверждённые утверждения (число случаев из всех проверенных)</legend>
+                <p class="field-hint">Для каждого проверенного утверждения из заявки найдите подтверждение в источниках. Посчитайте, для скольких утверждений подтверждение не нашлось.</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="review-claims-total">Проверено утверждений</label>
+                    <input type="number" id="review-claims-total" min="1" step="1" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label for="review-claims-part">Из них без подтверждения</label>
+                    <input type="number" id="review-claims-part" min="0" step="1" inputmode="numeric">
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="field">
+                <legend>Время ручной доработки (t, мин)</legend>
+                <p class="field-hint">Укажите, сколько минут ушло на исправления после получения DOCX. Если исправлений не потребовалось, введите 0.</p>
+                <div class="field">
+                  <label for="review-minutes">Минуты ручной доработки</label>
+                  <input type="number" id="review-minutes" min="0" step="any" inputmode="decimal">
+                </div>
+              </fieldset>
+              <div class="btn-row"><button type="submit" class="btn btn-primary">Посчитать</button></div>
+              <p id="manual-review-status" class="field-hint" role="status"></p>
+            </form>
+          </details>
+        </section>
+        <section class="panel built-only" aria-labelledby="audit-title">
+          <h2 id="audit-title">Сверка с эталоном</h2>
+          <div id="audit-registry-result"></div>
+          <p class="field-hint">Реестр задаёт ожидаемые номера и структуры. Программа читает таблицы и текст уже созданного DOCX, чтобы проверить перенос. Независимый эталон можно добавить ниже.</p>
+          <details class="disclosure" id="audit-reference-panel">
+            <summary>Выбрать эталон</summary>
+            <form id="audit-reference-form">
+              <div class="field">
+                <label for="audit-benchmark">Эталон для опубликованного патента</label>
+                <select id="audit-benchmark">
+                  <option value="">Загрузить свой эталон</option>
+                  <option value="ru2704967">RU 2704967 C1 · обозначения и структуры</option>
+                  <option value="wo2023085367">WO 2023/085367 A1 · обозначения и структуры</option>
+                </select>
+              </div>
+              <div class="field"><label for="audit-file">Свой эталон в JSON</label><input id="audit-file" type="file" accept=".json,application/json"></div>
+              <p class="field-hint"><a href="./static/reference-example.json" download>Скачать образец JSON</a>. Встроенные эталоны проверяют соответствие обозначений и структур. Для сверки измерений используйте собственный эталон.</p>
+              <div class="btn-row"><button class="btn btn-primary" type="submit">Сверить</button></div>
+              <p id="audit-reference-status" role="status"></p>
+            </form>
+            <div id="audit-reference-result"></div>
+          </details>
+        </section>
+
+        <section class="panel built-only" aria-labelledby="edit-review-title">
+          <h2 id="edit-review-title">Вычитка заявки</h2>
+          <p class="muted">Вычитка — это проверка готового черновика перед подачей. Сравните текст заявки с исходными материалами, отметьте, что подтверждается и что нужно проверить. Исправления можно внести здесь и скачать отдельную копию DOCX.</p>
+          <p id="edit-review-counts" role="status"></p>
+          <p id="edit-review-time"></p>
+          <details class="disclosure" id="edit-review-panel">
+            <summary>Открыть вычитку</summary>
+            <p class="field-hint">Замер начинается после первого действия. Учитываются только промежутки до 30 секунд между действиями в этой вкладке. Для правок в Word время можно записать в ручной сверке.</p>
+            <div class="field">
+              <label for="edit-review-filter">Какие фрагменты показать</label>
+              <select id="edit-review-filter"><option value="pending">Ожидающие решения</option><option value="checked">С отметками</option><option value="all">Все</option></select>
+            </div>
+            <div id="edit-review-items"></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-quiet" id="edit-review-more" hidden>Показать ещё</button>
+              <button type="button" class="btn btn-primary" id="edit-review-download" disabled>Скачать DOCX с правками</button>
+            </div>
+            <p id="edit-review-status" role="status"></p>
+            <form id="edit-word-form">
+              <div class="field"><label for="edit-word-file">Сравнить с версией из Word</label><input id="edit-word-file" type="file" accept=".docx" required></div>
+              <p class="field-hint">Загрузите копию текущей заявки после правок. Сравнение охватывает пронумерованные абзацы и пункты. Время внешних правок укажите в ручной сверке.</p>
+              <div class="btn-row"><button type="submit" class="btn btn-quiet">Найти правки Word</button></div>
+              <p id="edit-word-status" role="status"></p>
+              <div id="edit-word-result"></div>
+            </form>
+          </details>
+        </section>
+        <section class="panel built-only" aria-labelledby="similarity-title">
+          <h2 id="similarity-title">Сходство текста</h2>
+
+          <details class="disclosure">
+            <summary>Сходство текста (Cosine Similarity · TF‑IDF)</summary>
+            <p class="field-hint">Сравниваем слова и числа из основного текста и таблиц итогового DOCX с указанным образцом. TF‑IDF повышает вес слов, встречающихся только в одном из двух текстов. Косинус показывает, насколько близки два набора взвешенных слов. Формула: cos = (a · b) / (‖a‖ × ‖b‖), где a и b — взвешенные наборы слов двух текстов. 0 — общих слов и чисел нет, 1 — их пропорции совпадают. Порядок слов и смысл утверждений эта проверка не учитывает.</p>
+            <div id="similarity-sources" class="similarity-sources"></div>
+      <form id="similarity-text-form">
+              <div class="field"><label for="similarity-file">Файл для сравнения (DOCX или TXT)</label><input id="similarity-file" name="file" type="file" accept=".docx,.txt"></div>
+              <div class="field"><label for="similarity-text">Или вставьте текст для сравнения</label><textarea id="similarity-text" name="text" rows="5"></textarea></div>
+              <div class="btn-row"><button type="submit" class="btn btn-primary">Посчитать сходство текста</button></div>
+            </form>
+            <div id="similarity-text-result" role="status"></div>
+          </details>
+
+        </section>
+
         <div class="built-only" id="checks-body"></div>
       </section>
 
@@ -384,6 +540,8 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="./static/app.js?v=20261204"></script>
+  <script src="./static/similarity.js?v=4"></script>
+  <script src="./static/review.js?v=similarity-3"></script>
+  <script src="./static/app.js?v=checks-audit-5"></script>
 </body>
 </html>
